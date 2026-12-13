@@ -465,7 +465,7 @@ touch();enhance();
 #tm-print{display:none;background:#fff;color:#000;padding:0}
 #tm-print h1{font-size:20px;margin:0 0 4px}#tm-print .pq{break-inside:avoid;margin:0 0 14px}#tm-print .pq b{display:block;font-size:13px;margin:0 0 2px}#tm-print .pq small{color:#555}
 #tm-print .pbk{break-before:page}#tm-print img{width:100%;height:auto;display:block}#tm-print .key{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;font-size:14px;margin:8px 0}
-@media print{@page{margin:11mm}body.tm-printing .wrap{display:none!important}body.tm-printing #tm-print{display:block!important}}
+@media print{@page{margin:11mm}html,html body.tm-printing,body.tm-printing #tm-print{background:#fff!important;background-image:none!important}body.tm-printing::before,body.tm-printing::after{display:none!important}body.tm-printing .wrap{display:none!important}body.tm-printing #tm-print{display:block!important}}
 
 .tm-tool{position:sticky;top:0;z-index:5;display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:8px 12px;margin:8px 0}
 .tm-tool button{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:9px;padding:7px 12px;font-weight:600;min-height:38px;cursor:pointer}
