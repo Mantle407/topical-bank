@@ -709,6 +709,9 @@ async function printPdf(L){const P=document.getElementById("tm-print");P.innerHT
  const label=t=>{const d=document.createElement("div");d.className="lb";d.textContent=t;pg.appendChild(d);y+=6};
  /* swap the paper's own question number for this sheet's number */
  function renumber(c,n){const x=c.getContext("2d"),w=c.width,h=Math.min(c.height,120),d=x.getImageData(0,0,w,h).data,band=Math.round(w*48/1036);
+  /* wipe a thin scrap left along the top edge by cropping, or the number is sized to it */
+  {const any=r=>{for(let i=0;i<w;i++){const o=(r*w+i)*4;if(d[o]<160&&d[o+1]<160&&d[o+2]<160)return true}return false};
+   let t=0;while(t<8&&any(t))t++;if(t>0&&t<8){x.fillStyle="#fff";x.fillRect(0,0,w,t+1);d.fill(255,0,(t+1)*w*4)}}
   const ink=(r,max)=>{for(let i=0;i<max;i++){const o=(r*w+i)*4;if(d[o]<160&&d[o+1]<160&&d[o+2]<160)return true}return false};
   let f=0;while(f<h&&!ink(f,w))f++;if(f==h)return;
   let a=f;while(a<Math.min(h,f+30)&&!ink(a,band))a++;
@@ -720,7 +723,11 @@ async function printPdf(L){const P=document.getElementById("tm-print");P.innerHT
   const dark=(x,r)=>{const o=(r*w+x)*4;return d[o]<200||d[o+1]<200||d[o+2]<200};
   let end=h;
   /* the copyright notice sits under a thin rule across almost the whole page */
-  for(let r=Math.floor(h*.3);r<h;r++){let run=0,best=0;for(let x=0;x<w;x++){run=dark(x,r)?run+1:0;if(run>best)best=run}if(best>w*.88){end=r;break}}
+  /* table borders and diagram lines are wide too, so also require no vertical line at either end, and lines of text underneath */
+  const joins=(x,a,b)=>{let n=0;for(let r=a;r<b&&r<h;r++)for(let i=Math.max(0,x-3);i<=Math.min(w-1,x+3);i++)if(dark(i,r)){n++;break}return n>(b-a)*.8};
+  const textBelow=r=>{let n=0;for(let y=r+5;y<Math.min(h,r+80);y++){let a=-1,b=-1;for(let x=0;x<w;x++)if(dark(x,y)){if(a<0)a=x;b=x}n=a>=0&&b-a>w*.8?n+1:0;if(n>=9)return true}return false};
+  for(let r=Math.floor(h*.3);r<h;r++){let run=0,best=0,e=0;for(let x=0;x<w;x++){run=dark(x,r)?run+1:0;if(run>best){best=run;e=x}}
+   if(best>w*.88&&best<w*.98){const s=e-best+1;if(![s,e].some(x=>joins(x,r-15,r-3)||joins(x,r+3,r+15))&&textBelow(r)){end=r;break}}}
   /* then drop trailing "BLANK PAGE" lines: short, centred, about 14% of the width */
   const row=r=>{let a=-1,b=-1;for(let x=0;x<w;x++)if(dark(x,r)){if(a<0)a=x;b=x}return a<0?null:[a,b]};
   for(;;){let z=end-1;while(z>0&&!row(z))z--;let t=z,l=w,m=0,v;while(t>0&&(v=row(t))){l=Math.min(l,v[0]);m=Math.max(m,v[1]);t--}
@@ -749,7 +756,7 @@ async function printPdf(L){const P=document.getElementById("tm-print");P.innerHT
   y+=GAP}
  np();const mcq=L.some(u=>u.type=="mcq");
  const hd=document.createElement("div");hd.className="lb";hd.style.cssText="height:auto;font-size:14pt;line-height:8mm";hd.textContent=`${SUBJ[T.code].n} topical questions · ${L.length} questions · ${L.reduce((a,u)=>a+u.marks,0)} marks`;pg.appendChild(hd);y+=9;
- for(let i=0;i<L.length;i++)await place(L[i].q_file,"",lab(L[i]),i+1,L[i].paper==6);
+ for(let i=0;i<L.length;i++)await place(L[i].q_file,"",lab(L[i]),i+1,L[i].paper==6||L[i].paper==4);
  np();const h2=document.createElement("div");h2.className="lb";h2.style.cssText="height:auto;font-size:14pt;line-height:8mm";h2.textContent="Mark scheme";pg.appendChild(h2);y+=9;
  if(mcq){const k=document.createElement("div");k.className="key";k.style.cssText="display:grid;grid-template-columns:repeat(5,1fr);gap:2mm;margin-bottom:4mm";
   L.forEach((u,i)=>{if(u.type=="mcq"){const s=document.createElement("span");s.innerHTML=`${i+1}. <b>${esc(u.answer||"?")}</b>`;k.appendChild(s)}});pg.appendChild(k);y+=Math.ceil(L.filter(u=>u.type=="mcq").length/5)*6+4}
