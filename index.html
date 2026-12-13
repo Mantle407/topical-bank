@@ -256,8 +256,11 @@ let h=5381;const t=salt+pw;for(let i=0;i<t.length;i++)h=((h<<5)+h+t.charCodeAt(i
 /* ===== PASTE YOUR APPS SCRIPT WEB APP URL between the quotes (ends in /exec) ===== */
 const SYNC_URL="https://script.google.com/macros/s/AKfycbyeeHaqYUFgJpWFysj_1bL0OhPgQidIrvwp_oxtEHh0xgNy_ZJBgPBgwXUrtNSFVW522w/exec";
 const ON=SYNC_URL.startsWith("https://");
-const api=async q=>{const r=await fetch(SYNC_URL,{method:"POST",body:JSON.stringify(q)});return r.json()};
-const norm=d=>{d=d||{};const t={};Object.keys(d.tm||{}).sort().forEach(k=>t[k]=d.tm[k]);const k=d.streak||{};
+const api=async q=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),30000);
+try{const r=await fetch(SYNC_URL,{method:"POST",body:JSON.stringify(q),signal:c.signal});return await r.json()}finally{clearTimeout(t)}};
+const norm=d=>{d=d||{};const t={},all=d.tm||{};
+const keep=new Set(Object.keys(all).filter(k=>k.startsWith("~h")&&!all[k].x).sort((a,b)=>all[b].d-all[a].d||(a<b?1:-1)).slice(0,40));
+Object.keys(all).sort().forEach(k=>t[k]=k.startsWith("~h")&&!keep.has(k)?{x:1,t:all[k].t}:all[k]);const k=d.streak||{};
 return{saved:d.saved||[],done:d.done||[],recent:d.recent||[],notes:d.notes||"",streak:{last:k.last||"",n:k.n||0},tm:t}};
 const J=d=>JSON.stringify(norm(d));
 /* three-way merge: b = last synced, l = this device, r = the other side */
@@ -320,7 +323,7 @@ document.addEventListener("keydown",e=>{if(e.key=="Escape"&&!ov.hidden)hide()});
 g("au-sh").onchange=e=>{Pw.type=Cf.type=e.target.checked?"text":"password"};
 const render=()=>{const k=ld(SK,null),u=ld(UK,{})[k];acct.textContent="";
 if(k&&u){const w=document.createElement("span");w.className="who";w.textContent=u.name;w.title="Signed in as "+u.name;
-const o=document.createElement("button");o.className="ghost";o.textContent="Sign out";o.onclick=()=>{o.disabled=true;signOut()};acct.append(w,o)}
+const o=document.createElement("button");o.className="ghost";o.textContent="Sign out";o.onclick=()=>{if(window.tmActive&&window.tmActive()&&!confirm("You're in a practice session. Signing out will end it. Sign out?"))return;o.disabled=true;signOut()};acct.append(w,o)}
 else{const b=document.createElement("button");b.className="ghost";b.textContent="Sign in";b.onclick=()=>show("in");acct.append(b)}document.dispatchEvent(new Event("sh-auth"))};
 g("au-f").onsubmit=async e=>{e.preventDefault();err("");
 const name=U.value.trim(),pw=Pw.value,key=name.toLowerCase(),users=ld(UK,{});
@@ -476,6 +479,7 @@ touch();enhance();
 .tm-q textarea{width:100%;min-height:110px;margin-top:10px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;box-sizing:border-box}
 .tm-ab button.sel{background:var(--brand);color:var(--brand-ink);border-color:var(--brand)}.tm-ab button:disabled{cursor:default}
 .tm-sum{background:var(--okbg);color:var(--ok);border-radius:12px;padding:12px 16px;font-weight:700;margin:10px 0}
+#tm-print .qb{break-inside:avoid;margin:0 0 5mm}#tm-print .cap{display:flex;justify-content:space-between;height:5mm;overflow:hidden;font:8pt/5mm Arial,sans-serif;color:#666}#tm-print .cap b{font-size:11pt;color:#000}
 #tm-print .pg{width:188mm;break-after:page}#tm-print .pg:last-child{break-after:auto}#tm-print .lb{height:6mm;font:600 10pt/6mm Arial,sans-serif;color:#000}#tm-print canvas{display:block;width:188mm}
 #tm-print .key{width:188mm;font:11pt Arial,sans-serif}
 
@@ -698,30 +702,45 @@ addEventListener("beforeunload",e=>{if(T.active&&!T.fin){e.preventDefault();e.re
 
 /* printable PDF: packs images onto A4 pages and splits tall ones at white gaps */
 async function printPdf(L){const P=document.getElementById("tm-print");P.innerHTML="";
- const CAP=266,WMM=188;let pg=null,y=0,miss=0;
+ /* CAP = usable page height in mm; fits both A4 and US Letter */
+ const CAP=250,WMM=188,HEAD=5,GAP=5;let pg=null,y=0,miss=0;
  const np=()=>{pg=document.createElement("section");pg.className="pg";P.appendChild(pg);y=0};
  const load=s=>new Promise(r=>{const i=new Image();i.crossOrigin="anonymous";i.onload=()=>r(i);i.onerror=()=>r(null);i.src=s});
  const label=t=>{const d=document.createElement("div");d.className="lb";d.textContent=t;pg.appendChild(d);y+=6};
- async function place(file,text){const img=await load(url(file));
-  if(!img){miss++;if(y+16>CAP)np();label(text+"  [image missing: "+file+"]");return}
+ /* swap the paper's own question number for this sheet's number */
+ function renumber(c,n){const x=c.getContext("2d"),w=c.width,h=Math.min(c.height,120),d=x.getImageData(0,0,w,h).data,band=Math.round(w*48/1036);
+  const ink=(r,max)=>{for(let i=0;i<max;i++){const o=(r*w+i)*4;if(d[o]<160&&d[o+1]<160&&d[o+2]<160)return true}return false};
+  let f=0;while(f<h&&!ink(f,w))f++;if(f==h)return;
+  let a=f;while(a<Math.min(h,f+30)&&!ink(a,band))a++;
+  let top=f,bot=f+15;
+  if(a<Math.min(h,f+30)){let z=a;while(z+1<h&&(ink(z+1,band)||ink(z+2<h?z+2:z+1,band)))z++;
+   if(z-a<40){top=a;bot=z;x.fillStyle="#fff";x.fillRect(0,a-2,band,z-a+5)}}
+  x.fillStyle="#000";x.textBaseline="alphabetic";x.font=`bold ${Math.round((bot-top+1)/.72)}px Arial,sans-serif`;x.fillText(String(n),Math.round(w*6/1036),bot+1,band-6)}
+ function box(left,right){const q=document.createElement("div");q.className="qb";const c=document.createElement("div");c.className="cap";
+  const l=document.createElement("b"),r=document.createElement("span");l.textContent=left;r.textContent=right;c.append(l,r);q.appendChild(c);pg.appendChild(q);y+=HEAD;return q}
+ const piece=(q,src,top,h,mm)=>{const cv=document.createElement("canvas");cv.width=src.width;cv.height=h;cv.getContext("2d").drawImage(src,0,top,src.width,h,0,0,src.width,h);cv.style.width=mm+"mm";q.appendChild(cv);y+=h*mm/src.width};
+ async function place(file,left,right,num){const img=await load(url(file));
+  if(!img){miss++;if(y+16>CAP)np();label((left||num+".")+" "+right+"  [image missing: "+file+"]");return}
   const w=img.naturalWidth,h=img.naturalHeight,k=WMM/w,c0=document.createElement("canvas");c0.width=w;c0.height=h;const x0=c0.getContext("2d");x0.drawImage(img,0,0);
+  if(num)renumber(c0,num);
+  const tall=h*k,room=CAP-HEAD;
+  /* a question that fits on a page is never cut; one slightly too tall is shrunk to fit */
+  if(tall*.82<=room){let s=Math.min(1,room/tall);if(y+HEAD+tall*s>CAP){if(y>20)np();else s=(room-y)/tall}piece(box(left,right),c0,0,h,WMM*s);y+=GAP;return}
   const dat=x0.getImageData(0,0,w,h).data,blank=new Uint8Array(h);
   for(let r=0;r<h;r++){let ok=1;for(let c=0;c<w&&ok;c+=2){const o=(r*w+c)*4;if(dat[o]<225||dat[o+1]<225||dat[o+2]<225)ok=0}blank[r]=ok}
-  const cut=(a,b)=>{let run=0;for(let r=b-1;r>a+(b-a)*.3;r--){if(blank[r]){run++;if(run>=6)return r+3}else run=0}return 0};
-  let top=0,first=true;
-  while(top<h){const lb=first?6:0;let rem=Math.floor((CAP-y-lb)/k),left=h-top;
-   if(rem<30/k||(first&&rem<left&&rem<.35*Math.min(left,CAP/k)&&y>0)){np();continue}
-   let take=Math.min(left,rem);if(take<left){const c=cut(top,top+take);if(c)take=c-top}
-   if(first)label(text);first=false;
-   const cv=document.createElement("canvas");cv.width=w;cv.height=take;cv.getContext("2d").drawImage(img,0,top,w,take,0,0,w,take);pg.appendChild(cv);y+=take*k;top+=take;
-   if(top<h)np()}}
+  /* very long questions: cut in the biggest white gap in the lower part of the page */
+  const cut=(a,b)=>{let best=0,len=0,run=0;for(let r=Math.floor(a+(b-a)*.55);r<b;r++){if(blank[r]){run++;if(run>=6&&run>=len){len=run;best=r-Math.floor(run/2)}}else run=0}return best};
+  if(y>20)np();let top=0,first=true;
+  while(top<h){const rem=Math.floor((room-y)/k);let take=Math.min(h-top,rem);if(take<h-top){const c=cut(top,top+take);if(c)take=c-top}
+   piece(box(left,first?right:right+" (continued)"),c0,top,take,WMM);first=false;top+=take;if(top<h)np()}
+  y+=GAP}
  np();const mcq=L.some(u=>u.type=="mcq");
  const hd=document.createElement("div");hd.className="lb";hd.style.cssText="height:auto;font-size:14pt;line-height:8mm";hd.textContent=`${SUBJ[T.code].n} topical questions · ${L.length} questions · ${L.reduce((a,u)=>a+u.marks,0)} marks`;pg.appendChild(hd);y+=9;
- for(let i=0;i<L.length;i++)await place(L[i].q_file,(i+1)+".");
+ for(let i=0;i<L.length;i++)await place(L[i].q_file,"",lab(L[i]),i+1);
  np();const h2=document.createElement("div");h2.className="lb";h2.style.cssText="height:auto;font-size:14pt;line-height:8mm";h2.textContent="Mark scheme";pg.appendChild(h2);y+=9;
  if(mcq){const k=document.createElement("div");k.className="key";k.style.cssText="display:grid;grid-template-columns:repeat(5,1fr);gap:2mm;margin-bottom:4mm";
   L.forEach((u,i)=>{if(u.type=="mcq"){const s=document.createElement("span");s.innerHTML=`${i+1}. <b>${esc(u.answer||"?")}</b>`;k.appendChild(s)}});pg.appendChild(k);y+=Math.ceil(L.filter(u=>u.type=="mcq").length/5)*6+4}
- for(let i=0;i<L.length;i++){const u=L[i];if(u.type=="mcq")continue;if(u.ms_file)await place(u.ms_file,(i+1)+". "+lab(u));else{if(y+14>CAP)np();label((i+1)+". "+lab(u)+"  [no mark scheme matched]")}}
+ for(let i=0;i<L.length;i++){const u=L[i];if(u.type=="mcq")continue;if(u.ms_file)await place(u.ms_file,(i+1)+".",lab(u));else{if(y+14>CAP)np();label((i+1)+". "+lab(u)+"  [no mark scheme matched]")}}
  if(miss&&!confirm(miss+" image(s) could not be loaded (they are marked in the PDF). Print anyway?")){P.innerHTML="";return}
  document.body.classList.add("tm-printing");
  const done=()=>{document.body.classList.remove("tm-printing");P.innerHTML="";removeEventListener("afterprint",done)};
@@ -734,8 +753,9 @@ const card=()=>{if(document.getElementById("tm-entry"))return;const h=A.querySel
  s.innerHTML=`<div><b>Topical Maker</b><span class="d">Practise past-paper questions by topic, with mark schemes. Works on phone too.</span></div><button class="btn" type="button">${signed()?"Open":"🔒 Sign in to unlock"}</button>`;
  s.querySelector("button").onclick=()=>{if(!signed()){const b=document.querySelector("#acct button");if(b)b.click();return}location.hash="topical";setup(true)};h.after(s)};
 const oh=window.home;window.home=function(){oh();card();if(location.hash=="#topical")history.replaceState(null,"",location.pathname+location.search)};
-const lg=document.getElementById("home");if(lg)lg.onclick=()=>window.home();
-document.addEventListener("sh-auth",()=>{stop();document.getElementById("tm-entry")?.remove();card()});
+window.tmActive=()=>T.active&&!T.fin;
+const lg=document.getElementById("home");if(lg)lg.onclick=()=>{if(window.tmActive()){document.getElementById("tm-lock")?.scrollIntoView({behavior:"smooth",block:"center"});return}stop();T.active=false;window.home()};
+document.addEventListener("sh-auth",()=>{stop();T.active=false;document.getElementById("tm-entry")?.remove();card()});
 card();if(location.hash=="#topical"&&signed())setup(true);
 })();
 </script>
