@@ -716,27 +716,40 @@ async function printPdf(L){const P=document.getElementById("tm-print");P.innerHT
   if(a<Math.min(h,f+30)){let z=a;while(z+1<h&&(ink(z+1,band)||ink(z+2<h?z+2:z+1,band)))z++;
    if(z-a<40){top=a;bot=z;x.fillStyle="#fff";x.fillRect(0,a-2,band,z-a+5)}}
   x.fillStyle="#000";x.textBaseline="alphabetic";x.font=`bold ${Math.round((bot-top+1)/.72)}px Arial,sans-serif`;x.fillText(String(n),Math.round(w*6/1036),bot+1,band-6)}
+ function realEnd(c){const w=c.width,h=c.height,d=c.getContext("2d").getImageData(0,0,w,h).data;
+  const dark=(x,r)=>{const o=(r*w+x)*4;return d[o]<200||d[o+1]<200||d[o+2]<200};
+  let end=h;
+  /* the copyright notice sits under a thin rule across almost the whole page */
+  for(let r=Math.floor(h*.3);r<h;r++){let run=0,best=0;for(let x=0;x<w;x++){run=dark(x,r)?run+1:0;if(run>best)best=run}if(best>w*.88){end=r;break}}
+  /* then drop trailing "BLANK PAGE" lines: short, centred, about 14% of the width */
+  const row=r=>{let a=-1,b=-1;for(let x=0;x<w;x++)if(dark(x,r)){if(a<0)a=x;b=x}return a<0?null:[a,b]};
+  for(;;){let z=end-1;while(z>0&&!row(z))z--;let t=z,l=w,m=0,v;while(t>0&&(v=row(t))){l=Math.min(l,v[0]);m=Math.max(m,v[1]);t--}
+   const wide=(m-l)/w,mid=(m+l)/2/w;if(t>0&&z-t<30&&wide>.115&&wide<.17&&Math.abs(mid-.5)<.05){end=t+1;continue}
+   return Math.min(h,z+12)}}
  function box(left,right){const q=document.createElement("div");q.className="qb";const c=document.createElement("div");c.className="cap";
   const l=document.createElement("b"),r=document.createElement("span");l.textContent=left;r.textContent=right;c.append(l,r);q.appendChild(c);pg.appendChild(q);y+=HEAD;return q}
  const piece=(q,src,top,h,mm)=>{const cv=document.createElement("canvas");cv.width=src.width;cv.height=h;cv.getContext("2d").drawImage(src,0,top,src.width,h,0,0,src.width,h);cv.style.width=mm+"mm";q.appendChild(cv);y+=h*mm/src.width};
- async function place(file,left,right,num){const img=await load(url(file));
+ async function place(file,left,right,num,p6){const img=await load(url(file));
   if(!img){miss++;if(y+16>CAP)np();label((left||num+".")+" "+right+"  [image missing: "+file+"]");return}
-  const w=img.naturalWidth,h=img.naturalHeight,k=WMM/w,c0=document.createElement("canvas");c0.width=w;c0.height=h;const x0=c0.getContext("2d");x0.drawImage(img,0,0);
+  const w=img.naturalWidth,k=WMM/w;let h=img.naturalHeight;const c0=document.createElement("canvas");c0.width=w;c0.height=h;const x0=c0.getContext("2d");x0.drawImage(img,0,0);
+  if(p6)h=realEnd(c0);
   if(num)renumber(c0,num);
   const tall=h*k,room=CAP-HEAD;
   /* a question that fits on a page is never cut; one slightly too tall is shrunk to fit */
   if(tall*.82<=room){let s=Math.min(1,room/tall);if(y+HEAD+tall*s>CAP){if(y>20)np();else s=(room-y)/tall}piece(box(left,right),c0,0,h,WMM*s);y+=GAP;return}
   const dat=x0.getImageData(0,0,w,h).data,blank=new Uint8Array(h);
   for(let r=0;r<h;r++){let ok=1;for(let c=0;c<w&&ok;c+=2){const o=(r*w+c)*4;if(dat[o]<225||dat[o+1]<225||dat[o+2]<225)ok=0}blank[r]=ok}
+  /* does the line starting here open a new part such as (b)? */
+  const startsPart=r=>{for(let y=r;y<Math.min(h,r+14);y++)for(let x=Math.round(w*45/1036);x<w*85/1036;x++){const o=(y*w+x)*4;if(dat[o]<160&&dat[o+1]<160)return true}return false};
   /* very long questions: cut in the biggest white gap in the lower part of the page */
-  const cut=(a,b)=>{let best=0,len=0,run=0;for(let r=Math.floor(a+(b-a)*.55);r<b;r++){if(blank[r]){run++;if(run>=6&&run>=len){len=run;best=r-Math.floor(run/2)}}else run=0}return best};
+  const cut=(a,b)=>{let best=0,len=0,run=0,part=0,seen=false;for(let r=Math.floor(a+(b-a)*(p6?.2:.55));r<b;r++){if(!blank[r]&&run>=18&&seen&&startsPart(r))part=r-9;if(!blank[r])seen=true;if(blank[r]){run++;if(run>=(p6?18:6)&&run>=len){len=run;best=r-Math.floor(run/2)}}else run=0}return (p6&&part)||best};
   if(y>20)np();let top=0,first=true;
-  while(top<h){const rem=Math.floor((room-y)/k);let take=Math.min(h-top,rem);if(take<h-top){const c=cut(top,top+take);if(c)take=c-top}
+  while(top<h){if(p6){while(top<h&&blank[top])top++;if(top>=h)break;top=Math.max(0,top-6)}const rem=Math.floor((room-y)/k);let take=Math.min(h-top,rem);if(take<h-top){const c=cut(top,top+take);if(c)take=c-top}
    piece(box(left,first?right:right+" (continued)"),c0,top,take,WMM);first=false;top+=take;if(top<h)np()}
   y+=GAP}
  np();const mcq=L.some(u=>u.type=="mcq");
  const hd=document.createElement("div");hd.className="lb";hd.style.cssText="height:auto;font-size:14pt;line-height:8mm";hd.textContent=`${SUBJ[T.code].n} topical questions · ${L.length} questions · ${L.reduce((a,u)=>a+u.marks,0)} marks`;pg.appendChild(hd);y+=9;
- for(let i=0;i<L.length;i++)await place(L[i].q_file,"",lab(L[i]),i+1);
+ for(let i=0;i<L.length;i++)await place(L[i].q_file,"",lab(L[i]),i+1,L[i].paper==6);
  np();const h2=document.createElement("div");h2.className="lb";h2.style.cssText="height:auto;font-size:14pt;line-height:8mm";h2.textContent="Mark scheme";pg.appendChild(h2);y+=9;
  if(mcq){const k=document.createElement("div");k.className="key";k.style.cssText="display:grid;grid-template-columns:repeat(5,1fr);gap:2mm;margin-bottom:4mm";
   L.forEach((u,i)=>{if(u.type=="mcq"){const s=document.createElement("span");s.innerHTML=`${i+1}. <b>${esc(u.answer||"?")}</b>`;k.appendChild(s)}});pg.appendChild(k);y+=Math.ceil(L.filter(u=>u.type=="mcq").length/5)*6+4}
