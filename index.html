@@ -519,7 +519,7 @@ async function loadBank(c){T.code=c;T.bank=banks[c]||null;T.err="";T.topics=new 
   T.loading=false}
  setup()}
 
-function setup(){stop();const r=mount(),b=T.bank;
+function setup(){stop();if(!signed()){window.home();return}const r=mount(),b=T.bank;
  let h=`<button class="ghost" id="tm-back">← Back</button><h2>Topical Maker</h2><p class="sub">Practise past-paper questions by topic, with the mark scheme. Cropped from real papers, 2020 onwards.</p>
  <h3>1. Subject</h3><div class="tm-chips">${Object.entries(SUBJ).map(([c,n])=>`<button class="tm-chip" aria-pressed="${T.code==c}" data-s="${c}">${n}</button>`).join("")}</div>`;
  if(T.err)h+=`<div class="tm-note">${esc(T.err)}</div>`;if(T.loading)h+=`<p class="sub">Loading…</p>`;
@@ -635,13 +635,15 @@ async function printPdf(L){const P=document.getElementById("tm-print");P.innerHT
  addEventListener("afterprint",done);setTimeout(()=>window.print(),150)}
 
 /* ---- put an entry card on the Hub home screen ---- */
+const signed=()=>who()!=="guest";
 const card=()=>{if(document.getElementById("tm-entry"))return;const h=A.querySelector(".hero");if(!h)return;
  const s=document.createElement("section");s.id="tm-entry";s.className="tm-card";
- s.innerHTML=`<div><b>Topical Maker</b><span class="d">Practise past-paper questions by topic, with mark schemes. Works on phone too.</span></div><button class="btn" type="button">Open</button>`;
- s.querySelector("button").onclick=()=>{location.hash="topical";setup()};h.after(s)};
+ s.innerHTML=`<div><b>Topical Maker</b><span class="d">Practise past-paper questions by topic, with mark schemes. Works on phone too.</span></div><button class="btn" type="button">${signed()?"Open":"🔒 Sign in to unlock"}</button>`;
+ s.querySelector("button").onclick=()=>{if(!signed()){const b=document.querySelector("#acct button");if(b)b.click();return}location.hash="topical";setup()};h.after(s)};
 const oh=window.home;window.home=function(){oh();card();if(location.hash=="#topical")history.replaceState(null,"",location.pathname+location.search)};
 const lg=document.getElementById("home");if(lg)lg.onclick=()=>window.home();
-card();if(location.hash=="#topical")setup();
+document.addEventListener("sh-auth",()=>{stop();document.getElementById("tm-entry")?.remove();card()});
+card();if(location.hash=="#topical"&&signed())setup();
 })();
 </script>
 
