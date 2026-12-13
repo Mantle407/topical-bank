@@ -575,11 +575,11 @@ function setup(fresh){stop();T.active=false;if(!signed()){window.home();return}c
   ${Object.keys(gs).sort((a,b)=>a-b).map(g=>{const L=gs[g],on=L.filter(c=>T.topics.has(c)).length,op=T.open.has(g);
    return `<div class="tm-acc ${op?"open":""}"><div class="tm-ah"><button class="tm-at" data-gt="${g}" aria-expanded="${op}"><span class="tm-ar">▸</span><b>${g}. ${esc(b.groups[g]||"")}</b>${on?`<span class="tm-bd">${on}/${L.length}</span>`:`<span class="tm-cn">${L.length}</span>`}</button><button class="ghost sm" data-ga="${g}">${on==L.length?"Clear":"All"}</button></div>
    ${op?`<div class="tm-ab2">${L.map(c=>{const k=b.units.filter(u=>T.papers.has(String(u.paper))&&u.tags.includes(c)).length;return `<label class="tm-t ${T.topics.has(c)?"on":""}"><input type="checkbox" data-t="${c}" ${T.topics.has(c)?"checked":""}><span>${c} ${esc(b.topics[c])}</span><span class="n">${k}</span></label>`}).join("")}</div>`:""}</div>`}).join("")}</section>
-  <section class="tm-s"><div class="tm-sh"><span class="tm-n">4</span>How many questions?</div>${[...T.papers].sort().filter(p=>cf[p]).map(p=>`<div class="tm-cr"><div class="tm-cl">${cf[p][0]}</div><div class="tm-chips">${cf[p][1].map(v=>`<button class="tm-chip sm" aria-pressed="${T.cnt[p]==v}" data-c="${p}" data-v="${v}">${v}${cf[p][3]==v?`<small>real exam</small>`:""}</button>`).join("")}</div></div>`).join("")||`<p class="sub">Pick at least one paper.</p>`}</section>
+  <section class="tm-s"><div class="tm-sh"><span class="tm-n">4</span>How many questions?</div>${[...T.papers].sort().filter(p=>cf[p]).map(p=>`<div class="tm-cr"><div class="tm-cl">${cf[p][0]}</div><div class="tm-chips">${cf[p][1].map(v=>`<button class="tm-chip sm" aria-pressed="${T.cnt[p]==v}" data-c="${p}" data-v="${v}">${v}${cf[p][3]==v?`<small>real exam</small>`:""}</button>`).join("")}<button class="tm-chip sm" aria-pressed="${T.cnt[p]=="Infinity"}" data-c="${p}" data-v="Infinity">All from topics<small>${avail(p).length} question${avail(p).length==1?"":"s"}</small></button></div></div>`).join("")||`<p class="sub">Pick at least one paper.</p>`}</section>
   <section class="tm-s"><div class="tm-sh"><span class="tm-n">5</span>Options</div><div class="tm-cl">Time limit</div><div class="tm-chips">${[["none","None"],["auto","Exam pace"],["15","15 min"],["30","30 min"],["45","45 min"],["60","60 min"],["90","90 min"],["120","120 min"],["custom","Custom"]].map(([v,t])=>`<button class="tm-chip sm" aria-pressed="${T.tm==v}" data-tm="${v}">${t}</button>`).join("")}</div>
   ${T.tm=="custom"?`<div class="tm-cu"><input id="tm-cu" type="number" min="1" max="300" inputmode="numeric" value="${esc(T.cu)}"> minutes</div>`:""}
   <div class="tm-chips" style="margin-top:14px"><button class="tm-chip sm" aria-pressed="${T.shuffle}" data-o="sh">🔀 Shuffle</button><button class="tm-chip sm" aria-pressed="${T.unseen}" data-o="un">Skip ones I've done</button></div></section>
-  <div class="tm-warn"><b>Before you start:</b> once you press Practise, the session can't be paused or left. ${T.tm=="none"?"":"The timer keeps running, and "}you can only finish when every question is answered (multiple choice) or marked and saved (written)${T.tm=="none"?"":", or when time runs out"}.</div>
+  <div class="tm-warn"><b>Before you start:</b> once you press Practise, the session can't be paused. ${T.tm=="none"?"":"The timer keeps running, and "}you can only finish when every question is answered (multiple choice) or marked and saved (written)${T.tm=="none"?"":", or when time runs out"}. Quitting early gives no score.</div>
   <div class="tm-bar tm-act2"><span><b>${n}</b> question${n==1?"":"s"}<small>${n?(T.tm=="none"?"no time limit":T.tm=="auto"?"exam-pace timer":(T.tm=="custom"?T.cu:T.tm)+" min timer"):"choose topics above"}</small></span><span><button class="btn alt" id="tm-pdf" ${n?"":"disabled"}>PDF</button> <button class="btn" id="tm-go" ${n?"":"disabled"}>Practise</button></span></div>`}
  r.innerHTML=h;if(!fresh)scrollTo({top:y,left:0,behavior:"instant"});
  r.onclick=e=>{const t=e.target.closest("button,input");if(!t)return;const d=t.dataset;
@@ -596,7 +596,7 @@ function setup(fresh){stop();T.active=false;if(!signed()){window.home();return}c
   if(d.tm){T.tm=d.tm;setup();return}
   if(d.o=="sh"){T.shuffle=!T.shuffle;setup();return}
   if(d.o=="un"){T.unseen=!T.unseen;setup();return}
-  if(t.id=="tm-go"){T.list=build();T.res={};T.ans={};T.str={};T.pads={};T.typed={};T.fin=false;T.warn=false;T.rid=null;practice()}
+  if(t.id=="tm-go"){if(total()>BIG&&!confirm(total()+" questions is a very big session. It may be slow to load, especially on a phone. Start anyway?"))return;T.list=build();T.res={};T.ans={};T.str={};T.pads={};T.typed={};T.fin=false;T.warn=false;T.rid=null;practice()}
   if(t.id=="tm-pdf"){printPdf(build())}};
  r.oninput=e=>{if(e.target.id=="tm-cu"){T.cu=e.target.value;const sm=r.querySelector(".tm-act2 small");if(sm&&T.tm=="custom")sm.textContent=(T.cu||"?")+" min timer"}}}
 
@@ -627,10 +627,10 @@ function practice(){stop();T.active=true;T.start=Date.now();T.warn=false;T.rid=n
   <div class="tm-row"><button class="btn alt" data-pad>+ Working space</button><button class="btn alt" data-type>⌨ Type answer</button></div>
   <div class="tm-pad" hidden><canvas class="tm-dr" data-id="${u.id}" data-k="pad" style="aspect-ratio:1/${pd||.9}"></canvas><div class="tm-row"><button class="btn alt" data-more>+ More space</button></div></div>
   <textarea hidden data-ty placeholder="Type your answer or working here…">${esc(T.typed[u.id]||"")}</textarea></article>`};
- r.innerHTML=`<div class="tm-lock" id="tm-lock">🔒 Session in progress. It can't be paused or left until every question is finished.</div><h2>${esc(SUBJ[T.code].n)} practice</h2>
+ r.innerHTML=`<div class="tm-lock" id="tm-lock">🔒 Session in progress. It can't be paused. Finish every question, or press Quit to leave without a score.</div><h2>${esc(SUBJ[T.code].n)} practice</h2>
  <div class="tm-tool"><span id="tm-t">${T.tm=="none"?"No timer":""}</span><button data-dr aria-pressed="${DR.on}">✍ Draw: ${DR.on?"On":"Off"}</button><button data-tool="pen" aria-pressed="${DR.tool=="pen"}">Pen</button><button data-tool="era" aria-pressed="${DR.tool=="era"}">Eraser</button>
  ${["#1a1a1a","#1f4fe0","#d62d20"].map(c=>`<button class="c" data-col="${c}" style="background:${c}" aria-pressed="${DR.col==c}" aria-label="colour"></button>`).join("")}<button data-undo>Undo</button></div>
- <div id="tm-sumw"></div>`+T.list.map(card).join("")+`<div id="tm-warn"></div><div class="tm-bar"><span id="tm-sc">${status()}</span><span><button class="btn alt" id="tm-pdf2">Printable PDF</button> <button class="btn" id="tm-fin">Finish</button><button class="btn" id="tm-ret" hidden>Return</button></span></div>`;
+ <div id="tm-sumw"></div>`+T.list.map(card).join("")+`<div id="tm-warn"></div><div class="tm-bar"><span id="tm-sc">${status()}</span><span><button class="btn alt" id="tm-pdf2">Printable PDF</button> <button class="btn alt" id="tm-quit">Quit</button> <button class="btn" id="tm-fin">Finish</button><button class="btn" id="tm-ret" hidden>Return</button></span></div>`;
  r.classList.toggle("drawing",DR.on);r.querySelectorAll("canvas.tm-dr").forEach(initCv);
  const upd=()=>{document.getElementById("tm-sc").textContent=status();if(T.warn&&!T.fin)showWarn(false)};
  const pend=()=>({m:T.list.filter(u=>u.type=="mcq"&&!T.ans[u.id]),w:T.list.filter(u=>u.type!="mcq"&&!T.res[u.id])});
@@ -654,7 +654,7 @@ function practice(){stop();T.active=true;T.start=Date.now();T.warn=false;T.rid=n
   setp(T.rid,{t:Date.now(),d:pv.d||Date.now(),code:T.code,ids:T.list.map(u=>u.id),sub:SUBJ[T.code].n,kind:mock?"Mock":"Topical",papers:ps,n:T.list.length,mcS,mcM,wS,wM,s:mcS+wS,m:mcM+wM,
    el:pv.el!=null?pv.el:Math.round((Date.now()-T.start)/1000),lim:T.tm=="none"?0:secs(T.list),auto:pv.auto!=null?pv.auto:!!T.auto,
    tp:[...T.topics].sort().map(c=>c+" "+(T.bank.topics[c]||"")).slice(0,40)})}
- function unlock(){T.active=false;document.getElementById("tm-fin").hidden=true;document.getElementById("tm-ret").hidden=false;document.getElementById("tm-lock").hidden=true;document.getElementById("tm-warn").innerHTML="";clearTimeout(T.fx1);clearTimeout(T.fx2);r.querySelectorAll(".tm-miss").forEach(q=>q.classList.remove("tm-miss","fade"))}
+ function unlock(){T.active=false;document.getElementById("tm-quit").hidden=true;document.getElementById("tm-fin").hidden=true;document.getElementById("tm-ret").hidden=false;document.getElementById("tm-lock").hidden=true;document.getElementById("tm-warn").innerHTML="";clearTimeout(T.fx1);clearTimeout(T.fx2);r.querySelectorAll(".tm-miss").forEach(q=>q.classList.remove("tm-miss","fade"))}
  if(T.tm!="none"){T.left=secs(T.list);T.end=Date.now()+T.left*1000;const te=document.getElementById("tm-t"),tick=()=>{T.left=Math.max(0,Math.ceil((T.end-Date.now())/1000));te.textContent="⏱ "+tfmt(T.left);te.classList.toggle("low",T.left<=60);if(T.left<=0){stop();finish(true)}};tick();T.iv=setInterval(tick,1000)}
  function finish(auto){if(T.fin)return;T.fin=true;T.auto=!!auto;stop();let s=0,m=0;
   T.list.forEach((u,i)=>{if(u.type!="mcq")return;const ok=T.ans[u.id]&&T.ans[u.id]==u.answer;m++;if(ok)s++;T.res[u.id]={s:ok?1:0,m:1};if(T.ans[u.id])setp(u.id,{s:ok?1:0,m:1,a:1,t:Date.now()});
@@ -665,6 +665,7 @@ function practice(){stop();T.active=true;T.start=Date.now();T.warn=false;T.rid=n
  r.onclick=e=>{const t=e.target.closest("button");if(!t)return;const d=t.dataset;
   if(t.id=="tm-ret"){stop();setup(true);return}
   if(t.id=="tm-pdf2"){printPdf(T.list);return}
+  if(t.id=="tm-quit"){if(!confirm("Quit this session? It won't be marked or added to your history. Written marks you've already saved are kept."))return;stop();T.active=false;setup(true);return}
   if(t.id=="tm-fin"){if(T.fin)return;const p=pend();if(p.m.length||p.w.length){T.warn=true;showWarn(true);return}if(!confirm("Finish and mark now?"))return;finish(false);return}
   if("dr" in d){DR.on=!DR.on;r.classList.toggle("drawing",DR.on);t.setAttribute("aria-pressed",DR.on);t.textContent="✍ Draw: "+(DR.on?"On":"Off");return}
   if(d.tool){DR.tool=d.tool;r.querySelectorAll("[data-tool]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.tool==DR.tool));return}
@@ -701,7 +702,8 @@ function showHist(){stop();T.active=false;const r=mount(),L=hist();
 addEventListener("beforeunload",e=>{if(T.active&&!T.fin){e.preventDefault();e.returnValue=""}});
 
 /* printable PDF: packs images onto A4 pages and splits tall ones at white gaps */
-async function printPdf(L){const P=document.getElementById("tm-print");P.innerHTML="";
+const BIG=100;
+async function printPdf(L){if(L.length>BIG&&!confirm("A PDF of "+L.length+" questions can take a long time and may freeze your browser, especially on a phone. Make it anyway?"))return;const P=document.getElementById("tm-print");P.innerHTML="";
  /* CAP = usable page height in mm; fits both A4 and US Letter */
  const CAP=250,WMM=188,HEAD=5,GAP=5;let pg=null,y=0,miss=0;
  const np=()=>{pg=document.createElement("section");pg.className="pg";P.appendChild(pg);y=0};
