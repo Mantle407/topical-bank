@@ -259,7 +259,7 @@ const ON=SYNC_URL.startsWith("https://");
 const api=async q=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),30000);
 try{const r=await fetch(SYNC_URL,{method:"POST",body:JSON.stringify(q),signal:c.signal});return await r.json()}finally{clearTimeout(t)}};
 const norm=d=>{d=d||{};const t={},all=d.tm||{};
-Object.keys(all).sort().forEach(k=>t[k]=all[k]);const k=d.streak||{};
+Object.keys(all).sort().forEach(k=>t[k]=k.startsWith("~h")&&all[k].x?{x:1,t:all[k].t}:all[k]);const k=d.streak||{};
 return{saved:d.saved||[],done:d.done||[],recent:d.recent||[],notes:d.notes||"",streak:{last:k.last||"",n:k.n||0},tm:t}};
 const J=d=>JSON.stringify(norm(d));
 /* three-way merge: b = last synced, l = this device, r = the other side */
@@ -405,8 +405,8 @@ else{const L=lst(D[tab]);body=L.length?L.map(r=>rowH(r,tab)).join(""):`<div clas
 d.innerHTML=`<div class="hd"><h2>Hi, ${esc(nm)}</h2><span class="pill">${D.streak.n>0?"🔥 "+D.streak.n+" day streak":"Welcome"}</span></div><div class="st"><span>${dn} of ${tot} files done</span><span>${lst(D.saved).length} saved</span></div><div class="bar"><i style="width:${pc}%"></i></div><div class="tabs" role="tablist">${tabs}</div>${body}`;
 if(tab=="notes")d.querySelector("#sh-nt").value=D.notes;
 d.insertAdjacentHTML("beforeend",`<div style="text-align:right;margin-top:12px"><button type="button" class="ghost" id="sh-wipe">Clear my data</button></div>`);
-d.querySelector("#sh-wipe").onclick=()=>{const k=user();if(!k||!confirm("Clear all your data? Saved and done files, recent files, notes, streak, practice results, history, flags and exam date will be erased. Your account stays. This can't be undone."))return;
-const a=ld("sh-tm",{});a[k]={"~w":{t:Date.now()}};sv("sh-tm",a);put({saved:[],done:[],recent:[],notes:"",streak:{last:"",n:0}});const x=ld("sh-exam",{});delete x[k];sv("sh-exam",x);tab="saved";dash();paint();document.dispatchEvent(new Event("sh-wipe"))}};
+d.querySelector("#sh-wipe").onclick=()=>{const k=user();if(!k||!confirm("Clear all your data? Saved and done files, recent files, notes, streak, practice results, history and flags will be erased. Your account stays. This can't be undone."))return;
+const a=ld("sh-tm",{});a[k]={"~w":{t:Date.now()}};sv("sh-tm",a);put({saved:[],done:[],recent:[],notes:"",streak:{last:"",n:0}});tab="saved";dash();paint()}};
 const paint=()=>{const D=me();if(!D)return;app.querySelectorAll(".sh-x").forEach(b=>{const sv_=b.dataset.a=="save",on=(sv_?D.saved:D.done).includes(b.dataset.id);
 b.classList.toggle("alt",!on);b.setAttribute("aria-pressed",on);const tx=sv_?(on?"★ Saved":"☆ Save"):(on?"✓ Done":"Mark done");if(b.textContent!==tx)b.textContent=tx})};
 const toggle=(a,id)=>{const D=me();if(!D)return;const l=a=="save"?D.saved:D.done,i=l.indexOf(id);if(i>-1)l.splice(i,1);else l.unshift(id);put(D);paint();dash()};
@@ -810,25 +810,12 @@ card();if(location.hash=="#topical"&&signed())setup(true);
 </script>
 
 <style>
-.side{display:none;position:fixed;top:200px;width:200px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;text-align:center}
-.side b{display:block}.side .big{font-size:38px;font-weight:700;line-height:1.2;margin:6px 0;font-variant-numeric:tabular-nums}
-.side input{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px}
-#side-l{left:calc((100vw - 960px)/4 - 100px)}#side-r{right:calc((100vw - 960px)/4 - 100px)}
-@media (min-width:1420px){body:has(#app .hero) .side{display:block}}
-@media print{.side{display:none!important}}
+/* site background: faint study doodles and two soft colour washes */
+body::before,body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none}
+body::before{background:radial-gradient(60vmax 45vmax at 0 100%,color-mix(in srgb,var(--brand) 12%,transparent),transparent 70%),radial-gradient(45vmax 35vmax at 100% 0,color-mix(in srgb,var(--hl) 16%,transparent),transparent 70%)}
+body::after{background:var(--brand);opacity:.11;-webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27320%27%20height%3D%27320%27%20fill%3D%27none%27%20stroke%3D%27%23000%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cg%20transform%3D%27translate%2848%2052%29%27%3E%3Cellipse%20rx%3D%2726%27%20ry%3D%2710%27/%3E%3Cellipse%20rx%3D%2726%27%20ry%3D%2710%27%20transform%3D%27rotate%2860%29%27/%3E%3Cellipse%20rx%3D%2726%27%20ry%3D%2710%27%20transform%3D%27rotate%28120%29%27/%3E%3Ccircle%20r%3D%273%27/%3E%3C/g%3E%3Cpath%20d%3D%27M196%2030h20M200%2030v18l-16%2030q-2%206%204%206h36q6%200%204-6l-16-30V30M191%2066h30%27/%3E%3Cpath%20d%3D%27M112%20150l34-34%2010%2010-34%2034-14%204zM138%20124l10%2010%27/%3E%3Cpath%20d%3D%27M262%20132h34M272%20132q0%2022-8%2030M286%20132v24q0%208%208%204%27/%3E%3Cpath%20d%3D%27M28%20214q16-8%2030%200%2014-8%2030%200v36q-16-8-30%200-14-8-30%200zM58%20214v36%27/%3E%3Cpath%20d%3D%27M178%20280v-58M170%20272h66M178%20268q20-2%2028-18t26-22%27/%3E%3Cpath%20d%3D%27M108%20290c6-20%2010%2020%2016%200s10%2020%2016%200%27/%3E%3Ccircle%20cx%3D%27280%27%20cy%3D%27250%27%20r%3D%276%27/%3E%3Cpath%20d%3D%27M270%2036l12%2012M282%2036l-12%2012%27/%3E%3C/svg%3E") 0 0/320px;mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27320%27%20height%3D%27320%27%20fill%3D%27none%27%20stroke%3D%27%23000%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cg%20transform%3D%27translate%2848%2052%29%27%3E%3Cellipse%20rx%3D%2726%27%20ry%3D%2710%27/%3E%3Cellipse%20rx%3D%2726%27%20ry%3D%2710%27%20transform%3D%27rotate%2860%29%27/%3E%3Cellipse%20rx%3D%2726%27%20ry%3D%2710%27%20transform%3D%27rotate%28120%29%27/%3E%3Ccircle%20r%3D%273%27/%3E%3C/g%3E%3Cpath%20d%3D%27M196%2030h20M200%2030v18l-16%2030q-2%206%204%206h36q6%200%204-6l-16-30V30M191%2066h30%27/%3E%3Cpath%20d%3D%27M112%20150l34-34%2010%2010-34%2034-14%204zM138%20124l10%2010%27/%3E%3Cpath%20d%3D%27M262%20132h34M272%20132q0%2022-8%2030M286%20132v24q0%208%208%204%27/%3E%3Cpath%20d%3D%27M28%20214q16-8%2030%200%2014-8%2030%200v36q-16-8-30%200-14-8-30%200zM58%20214v36%27/%3E%3Cpath%20d%3D%27M178%20280v-58M170%20272h66M178%20268q20-2%2028-18t26-22%27/%3E%3Cpath%20d%3D%27M108%20290c6-20%2010%2020%2016%200s10%2020%2016%200%27/%3E%3Ccircle%20cx%3D%27280%27%20cy%3D%27250%27%20r%3D%276%27/%3E%3Cpath%20d%3D%27M270%2036l12%2012M282%2036l-12%2012%27/%3E%3C/svg%3E") 0 0/320px}
+@media (max-width:700px){body::after{opacity:.1;-webkit-mask-size:240px;mask-size:240px}}
+@media print{body::before,body::after{display:none}}
 </style>
-<aside class="side" id="side-l" aria-label="Exam countdown"><b>Exam countdown</b><div class="big" id="ex-n"></div><div id="ex-t"></div><input type="date" id="ex-d" aria-label="Exam date"></aside>
-<aside class="side" id="side-r" aria-label="Focus timer"><b>Focus timer</b><div class="big" id="ft-n">25:00</div><button type="button" class="btn" id="ft-go">Start</button> <button type="button" class="btn alt" id="ft-re">Reset</button></aside>
-<script>
-(()=>{const g=id=>document.getElementById(id),ld=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},who=()=>ld("sh-session",null)||"guest";
-const show=()=>{const v=ld("sh-exam",{})[who()]||"";g("ex-d").value=v;const n=v?Math.round((new Date(v+"T00:00")-new Date().setHours(0,0,0,0))/864e5):null;
-g("ex-n").textContent=n==null||n<0?"–":n;g("ex-t").textContent=n==null?"Pick your exam date":n<0?"That date has passed":n==0?"It's today. Good luck!":"day"+(n==1?"":"s")+" to go";g("ex-t").style.marginBottom="10px"};
-g("ex-d").onchange=e=>{const a=ld("sh-exam",{});a[who()]=e.target.value;try{localStorage.setItem("sh-exam",JSON.stringify(a))}catch(x){}show()};
-document.addEventListener("sh-auth",show);document.addEventListener("sh-wipe",show);show();
-let left=1500,end=0,iv=null;const paint=()=>g("ft-n").textContent=String(Math.floor(left/60)).padStart(2,"0")+":"+String(left%60).padStart(2,"0");
-const stop=t=>{clearInterval(iv);iv=null;g("ft-go").textContent=t};
-g("ft-go").onclick=()=>{if(iv){stop("Resume");return}if(!left)left=1500;end=Date.now()+left*1000;g("ft-go").textContent="Pause";paint();iv=setInterval(()=>{left=Math.max(0,Math.ceil((end-Date.now())/1000));paint();if(!left)stop("Start")},500)};
-g("ft-re").onclick=()=>{stop("Start");left=1500;paint()}})();
-</script>
 </body>
 </html>
