@@ -478,6 +478,24 @@ touch();enhance();
 .tm-sum{background:var(--okbg);color:var(--ok);border-radius:12px;padding:12px 16px;font-weight:700;margin:10px 0}
 #tm-print .pg{width:188mm;break-after:page}#tm-print .pg:last-child{break-after:auto}#tm-print .lb{height:6mm;font:600 10pt/6mm Arial,sans-serif;color:#000}#tm-print canvas{display:block;width:188mm}
 #tm-print .key{width:188mm;font:11pt Arial,sans-serif}
+
+.tm-top{margin-bottom:2px}.tm .sm{padding:6px 12px;min-height:34px;font-size:14px}
+.tm-s{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px;margin:14px 0;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.tm-sh{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px;margin-bottom:12px}.tm-sp{flex:1}
+.tm-n{width:26px;height:26px;border-radius:50%;background:var(--brand);color:var(--brand-ink);display:inline-grid;place-items:center;font-size:14px}
+.tm-chip.sm{padding:7px 14px;min-height:38px;font-size:15px}.tm-chip small{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:99px;background:rgba(127,127,127,.18);font-size:12px;opacity:1}
+.tm-chip[aria-pressed=true] small{background:rgba(255,255,255,.25)}
+.tm-cr{margin:0 0 14px}.tm-cr:last-child{margin-bottom:0}.tm-cl{font-size:14px;color:var(--muted);font-weight:600;margin-bottom:6px}
+.tm-cu{margin-top:10px;display:flex;align-items:center;gap:8px}.tm-cu input{width:90px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:16px}
+.tm-acc{border:1px solid var(--line);border-radius:14px;margin:8px 0;overflow:hidden;background:var(--bg)}
+.tm-ah{display:flex;align-items:center;gap:6px;padding:4px 8px 4px 0}
+.tm-at{flex:1;display:flex;align-items:center;gap:10px;text-align:left;background:none;border:0;color:var(--ink);padding:12px 12px;font-size:16px;cursor:pointer;min-height:48px}
+.tm-ar{display:inline-block;transition:transform .18s;color:var(--muted)}.tm-acc.open .tm-ar{transform:rotate(90deg)}
+.tm-cn{margin-left:auto;color:var(--muted);font-size:14px}.tm-bd{margin-left:auto;background:var(--brand);color:var(--brand-ink);border-radius:99px;padding:2px 10px;font-size:13px;font-weight:700}
+.tm-ab2{border-top:1px solid var(--line);max-height:60vh;overflow:auto;-webkit-overflow-scrolling:touch}
+.tm-t{display:flex;align-items:center;gap:12px;padding:11px 14px;border-top:1px solid var(--line);cursor:pointer;margin:0}.tm-ab2 .tm-t:first-child{border-top:0}
+.tm-t.on{background:rgba(63,81,255,.09)}.tm-t input{width:20px;height:20px;flex:none;accent-color:var(--brand)}.tm-t span.n{margin-left:auto;color:var(--muted);font-size:14px}
+.tm-act2 small{display:block;color:var(--muted);font-size:12px}.tm-act2 b{font-size:18px}
 </style>
 <div id="tm-print"></div>
 <script>
@@ -485,7 +503,16 @@ touch();enhance();
 /* ===== EDIT THIS ONE LINE after GitHub Pages is set up (keep the slash at the end) ===== */
 const TM_BASE="https://mantle407.github.io/topical-bank/";
 /* subject code -> name. Each subject's bank lives in TM_BASE + "bank_<code>/" */
-const SUBJ={"0625":"Physics","0610":"Biology","0620":"Chemistry","0580":"Mathematics","0478":"Computer Science","0450":"Business","0455":"Economics"};
+/* subject -> name and its papers: [title, question-count choices, default count, "real exam" count] */
+const MC=["10","20","30","40","50","60"],W5=["5","10","15","20"],P6=["2","4","6"];
+const SUBJ={
+"0625":{n:"Physics",p:{"2":["Paper 2 · Multiple choice",MC,"40","40"],"4":["Paper 4 · Theory",W5,"10"],"6":["Paper 6 · Practical",P6,"2"]}},
+"0610":{n:"Biology",p:{"2":["Paper 2 · Multiple choice",MC,"40","40"],"4":["Paper 4 · Theory",W5,"10"],"6":["Paper 6 · Practical",P6,"2"]}},
+"0620":{n:"Chemistry",p:{"2":["Paper 2 · Multiple choice",MC,"40","40"],"4":["Paper 4 · Theory",W5,"10"],"6":["Paper 6 · Practical",P6,"2"]}},
+"0580":{n:"Mathematics",p:{"2":["Paper 2 · Extended (no calculator)",W5,"10"],"4":["Paper 4 · Extended (calculator)",W5,"10"]}},
+"0478":{n:"Computer Science",p:{"1":["Paper 1 · Computer systems",W5,"10"],"2":["Paper 2 · Algorithms & programming",W5,"10"]}},
+"0450":{n:"Business",p:{"1":["Paper 1 · Short answer & data response",W5,"10"],"2":["Paper 2 · Case study",W5,"10"]}},
+"0455":{n:"Economics",p:{"1":["Paper 1 · Multiple choice",["10","20","30"],"30","30"],"2":["Paper 2 · Structured",W5,"10"]}}};
 const A=document.getElementById("app");
 const ld=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}};
 const sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
@@ -494,13 +521,10 @@ const who=()=>{const k=ld("sh-session",null);return k&&ld("sh-users",{})[k]?k:"g
 const prog=()=>ld("sh-tm",{})[who()]||{};
 const setp=(id,v)=>{const a=ld("sh-tm",{}),u=a[who()]||{};u[id]=v;a[who()]=u;sv("sh-tm",a)};
 const banks={};
-const CO={"2":["10","20","30","40","50","60"],"4":["5","10","15","20"],"6":["2","4","6"]};
-const DEF={"2":"40","4":"10","6":"2"};
-const T={code:null,bank:null,loading:false,err:"",topics:new Set(),papers:new Set(["2","4","6"]),cnt:Object.assign({},DEF),tm:"none",cu:"30",shuffle:true,unseen:false,list:[],res:{},ans:{},str:{},pads:{},typed:{},fin:false,left:0,iv:null};
+const T={code:null,bank:null,loading:false,err:"",topics:new Set(),papers:new Set(),cnt:{},tm:"none",cu:"30",shuffle:true,unseen:false,list:[],res:{},ans:{},str:{},pads:{},typed:{},fin:false,left:0,iv:null};
 const DR={on:false,tool:"pen",col:"#1a1a1a",last:null};
 const url=f=>TM_BASE+"bank_"+T.code+"/"+f;
-const mount=()=>{A.innerHTML="";const d=document.createElement("div");d.className="tm";A.appendChild(d);scrollTo(0,0);return d};
-const PN={"2":"Paper 2 (multiple choice)","4":"Paper 4 (theory)","6":"Paper 6 (practical)"};
+const mount=keep=>{A.innerHTML="";const d=document.createElement("div");d.className="tm";A.appendChild(d);if(!keep)scrollTo(0,0);return d};
 const lab=u=>`${u.season} ${u.year} · Paper ${u.paper}${u.variant} · Q${u.qnum}${u.parts&&u.parts.length?" "+u.parts.join(", "):""}`;
 const avail=p=>T.bank?T.bank.units.filter(u=>String(u.paper)==p&&u.tags.some(t=>T.topics.has(t))&&(!T.unseen||!prog()[u.id])):[];
 const total=()=>[...T.papers].reduce((a,p)=>a+Math.min(avail(p).length,+T.cnt[p]),0);
@@ -511,39 +535,49 @@ const secs=L=>{if(T.tm=="none")return 0;if(T.tm=="auto")return Math.ceil(L.reduc
  const m=T.tm=="custom"?+T.cu:+T.tm;return Math.max(1,m||1)*60};
 const stop=()=>{if(T.iv){clearInterval(T.iv);T.iv=null}};
 
-async function loadBank(c){T.code=c;T.bank=banks[c]||null;T.err="";T.topics=new Set();
+async function loadBank(c){T.code=c;T.bank=banks[c]||null;T.err="";T.topics=new Set();T.open=new Set(["1"]);{const cf=SUBJ[c].p;T.papers=new Set(Object.keys(cf));T.cnt={};Object.keys(cf).forEach(p=>T.cnt[p]=cf[p][2])}
  if(TM_BASE.includes("YOURNAME")){T.err="Topical Maker is not connected yet. Open Cambridge_Hub.html in Notepad, search for TM_BASE and replace the address with your GitHub Pages address.";return setup()}
  if(!T.bank){T.loading=true;setup();
   try{const r=await fetch(url("bank_"+c+".json"));if(!r.ok)throw 0;banks[c]=T.bank=await r.json()}
-  catch(e){T.err=SUBJ[c]+" is not available yet (its question bank has not been uploaded).";T.bank=null}
+  catch(e){T.err=SUBJ[c].n+" is not available yet (its question bank has not been uploaded).";T.bank=null}
   T.loading=false}
  setup()}
 
-function setup(){stop();if(!signed()){window.home();return}const r=mount(),b=T.bank;
- let h=`<button class="ghost" id="tm-back">← Back</button><h2>Topical Maker</h2><p class="sub">Practise past-paper questions by topic, with the mark scheme. Cropped from real papers, 2020 onwards.</p>
- <h3>1. Subject</h3><div class="tm-chips">${Object.entries(SUBJ).map(([c,n])=>`<button class="tm-chip" aria-pressed="${T.code==c}" data-s="${c}">${n}</button>`).join("")}</div>`;
- if(T.err)h+=`<div class="tm-note">${esc(T.err)}</div>`;if(T.loading)h+=`<p class="sub">Loading…</p>`;
- if(b){const P=[...new Set(b.units.map(u=>String(u.paper)))].sort();
-  h+=`<h3>2. Papers</h3><div class="tm-chips">${P.map(p=>`<button class="tm-chip" aria-pressed="${T.papers.has(p)}" data-p="${p}">${PN[p]||"Paper "+p}<small>${b.units.filter(u=>String(u.paper)==p).length}</small></button>`).join("")}</div><h3>3. Topics</h3>`;
-  const gs={};Object.keys(b.topics).forEach(c=>(gs[c[0]]=gs[c[0]]||[]).push(c));
-  h+=Object.keys(gs).sort().map(g=>{const all=gs[g].every(c=>T.topics.has(c));return `<div class="tm-g"><div><b>${g}. ${esc(b.groups[g]||"")}</b><button class="ghost" data-ga="${g}">${all?"Clear":"Select all"}</button></div>${gs[g].map(c=>{const n=b.units.filter(u=>T.papers.has(String(u.paper))&&u.tags.includes(c)).length;return `<label class="tm-t"><input type="checkbox" data-t="${c}" ${T.topics.has(c)?"checked":""}> ${c} ${esc(b.topics[c])}<span class="n">${n}</span></label>`}).join("")}</div>`}).join("");
-  const n=total();
-  h+=`<h3>4. How many questions?</h3><div class="tm-opts">${[...T.papers].sort().filter(p=>CO[p]).map(p=>`<label>${PN[p]} <select data-c="${p}">${CO[p].map(v=>`<option value="${v}" ${T.cnt[p]==v?"selected":""}>${v}${p=="2"&&v=="40"?" (real exam)":""}</option>`).join("")}</select></label>`).join("")}</div>
-  <h3>5. Options</h3><div class="tm-opts"><label>Time limit <select id="tm-tm">${[["none","No time limit"],["auto","Real-exam pace (automatic)"],["15","15 minutes"],["30","30 minutes"],["45","45 minutes"],["60","60 minutes"],["90","90 minutes"],["120","120 minutes"],["custom","Custom…"]].map(([v,t])=>`<option value="${v}" ${T.tm==v?"selected":""}>${t}</option>`).join("")}</select></label>
-  ${T.tm=="custom"?`<label><input id="tm-cu" type="number" min="1" max="300" value="${esc(T.cu)}" style="width:80px;padding:9px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink)"> minutes</label>`:""}
-  <label><input type="checkbox" id="tm-sh" ${T.shuffle?"checked":""}> Shuffle</label><label><input type="checkbox" id="tm-un" ${T.unseen?"checked":""}> Skip ones I've done</label></div>
-  <div class="tm-act"><button class="btn" id="tm-go" ${n?"":"disabled"}>Practise online (${n})</button><button class="btn alt" id="tm-pdf" ${n?"":"disabled"}>Printable PDF</button></div><p class="sub">${n} questions will be used (fewer than chosen if not enough match).</p>`}
- r.innerHTML=h;
+function setup(fresh){stop();if(!signed()){window.home();return}const y=scrollY,r=mount(!fresh),b=T.bank,cf=T.code?SUBJ[T.code].p:{};
+ const grp=c=>c.split(".")[0];
+ let h=`<div class="tm-top"><button class="ghost" id="tm-back">← Back</button></div><h2>Topical Maker</h2><p class="sub">Practise past-paper questions by topic, with the mark scheme. Cropped from real papers, 2020 onwards.</p>
+ <section class="tm-s"><div class="tm-sh"><span class="tm-n">1</span>Subject</div><div class="tm-chips">${Object.entries(SUBJ).map(([c,o])=>`<button class="tm-chip" aria-pressed="${T.code==c}" data-s="${c}">${o.n}</button>`).join("")}</div>
+ ${T.err?`<div class="tm-note">${esc(T.err)}</div>`:""}${T.loading?`<p class="sub">Loading…</p>`:""}</section>`;
+ if(b){const P=Object.keys(cf),n=total();
+  h+=`<section class="tm-s"><div class="tm-sh"><span class="tm-n">2</span>Papers</div><div class="tm-chips">${P.map(p=>`<button class="tm-chip" aria-pressed="${T.papers.has(p)}" data-p="${p}">${cf[p][0]}<small>${b.units.filter(u=>String(u.paper)==p).length}</small></button>`).join("")}</div></section>`;
+  const gs={};Object.keys(b.topics).forEach(c=>(gs[grp(c)]=gs[grp(c)]||[]).push(c));
+  const nsel=T.topics.size,ntot=Object.keys(b.topics).length;
+  h+=`<section class="tm-s"><div class="tm-sh"><span class="tm-n">3</span>Topics<span class="tm-sp"></span><button class="ghost sm" id="${nsel==ntot?"tm-clr":"tm-all"}">${nsel==ntot?"Clear all":"Select all"}</button></div>
+  ${Object.keys(gs).sort((a,b)=>a-b).map(g=>{const L=gs[g],on=L.filter(c=>T.topics.has(c)).length,op=T.open.has(g);
+   return `<div class="tm-acc ${op?"open":""}"><div class="tm-ah"><button class="tm-at" data-gt="${g}" aria-expanded="${op}"><span class="tm-ar">▸</span><b>${g}. ${esc(b.groups[g]||"")}</b>${on?`<span class="tm-bd">${on}/${L.length}</span>`:`<span class="tm-cn">${L.length}</span>`}</button><button class="ghost sm" data-ga="${g}">${on==L.length?"Clear":"All"}</button></div>
+   ${op?`<div class="tm-ab2">${L.map(c=>{const k=b.units.filter(u=>T.papers.has(String(u.paper))&&u.tags.includes(c)).length;return `<label class="tm-t ${T.topics.has(c)?"on":""}"><input type="checkbox" data-t="${c}" ${T.topics.has(c)?"checked":""}><span>${c} ${esc(b.topics[c])}</span><span class="n">${k}</span></label>`}).join("")}</div>`:""}</div>`}).join("")}</section>
+  <section class="tm-s"><div class="tm-sh"><span class="tm-n">4</span>How many questions?</div>${[...T.papers].sort().filter(p=>cf[p]).map(p=>`<div class="tm-cr"><div class="tm-cl">${cf[p][0]}</div><div class="tm-chips">${cf[p][1].map(v=>`<button class="tm-chip sm" aria-pressed="${T.cnt[p]==v}" data-c="${p}" data-v="${v}">${v}${cf[p][3]==v?`<small>real exam</small>`:""}</button>`).join("")}</div></div>`).join("")||`<p class="sub">Pick at least one paper.</p>`}</section>
+  <section class="tm-s"><div class="tm-sh"><span class="tm-n">5</span>Options</div><div class="tm-cl">Time limit</div><div class="tm-chips">${[["none","None"],["auto","Exam pace"],["15","15 min"],["30","30 min"],["45","45 min"],["60","60 min"],["90","90 min"],["120","120 min"],["custom","Custom"]].map(([v,t])=>`<button class="tm-chip sm" aria-pressed="${T.tm==v}" data-tm="${v}">${t}</button>`).join("")}</div>
+  ${T.tm=="custom"?`<div class="tm-cu"><input id="tm-cu" type="number" min="1" max="300" inputmode="numeric" value="${esc(T.cu)}"> minutes</div>`:""}
+  <div class="tm-chips" style="margin-top:14px"><button class="tm-chip sm" aria-pressed="${T.shuffle}" data-o="sh">🔀 Shuffle</button><button class="tm-chip sm" aria-pressed="${T.unseen}" data-o="un">Skip ones I've done</button></div></section>
+  <div class="tm-bar tm-act2"><span><b>${n}</b> question${n==1?"":"s"}<small>${n?(T.tm=="none"?"no time limit":T.tm=="auto"?"exam-pace timer":(T.tm=="custom"?T.cu:T.tm)+" min timer"):"choose topics above"}</small></span><span><button class="btn alt" id="tm-pdf" ${n?"":"disabled"}>PDF</button> <button class="btn" id="tm-go" ${n?"":"disabled"}>Practise</button></span></div>`}
+ r.innerHTML=h;if(!fresh)scrollTo({top:y,left:0,behavior:"instant"});
  r.onclick=e=>{const t=e.target.closest("button,input");if(!t)return;const d=t.dataset;
   if(t.id=="tm-back"){home();return}
   if(d.s){loadBank(d.s);return}
   if(d.p){T.papers.has(d.p)?T.papers.delete(d.p):T.papers.add(d.p);setup();return}
-  if(d.ga){const L=Object.keys(T.bank.topics).filter(c=>c[0]==d.ga),all=L.every(c=>T.topics.has(c));L.forEach(c=>all?T.topics.delete(c):T.topics.add(c));setup();return}
+  if(t.id=="tm-all"){Object.keys(T.bank.topics).forEach(c=>T.topics.add(c));setup();return}
+  if(t.id=="tm-clr"){T.topics.clear();setup();return}
+  if(d.gt){T.open.has(d.gt)?T.open.delete(d.gt):T.open.add(d.gt);setup();return}
+  if(d.ga){const L=Object.keys(T.bank.topics).filter(c=>grp(c)==d.ga),all=L.every(c=>T.topics.has(c));L.forEach(c=>all?T.topics.delete(c):T.topics.add(c));setup();return}
   if(d.t){t.checked?T.topics.add(d.t):T.topics.delete(d.t);setup();return}
+  if(d.c){T.cnt[d.c]=d.v;setup();return}
+  if(d.tm){T.tm=d.tm;setup();return}
+  if(d.o=="sh"){T.shuffle=!T.shuffle;setup();return}
+  if(d.o=="un"){T.unseen=!T.unseen;setup();return}
   if(t.id=="tm-go"){T.list=build();T.res={};T.ans={};T.str={};T.pads={};T.typed={};T.fin=false;practice()}
   if(t.id=="tm-pdf"){printPdf(build())}};
- r.onchange=e=>{const t=e.target;if(t.dataset.c){T.cnt[t.dataset.c]=t.value;setup()}
-  if(t.id=="tm-tm"){T.tm=t.value;setup()}if(t.id=="tm-cu")T.cu=t.value;if(t.id=="tm-sh")T.shuffle=t.checked;if(t.id=="tm-un"){T.unseen=t.checked;setup()}}}
+ r.oninput=e=>{if(e.target.id=="tm-cu"){T.cu=e.target.value;const sm=r.querySelector(".tm-act2 small");if(sm&&T.tm=="custom")sm.textContent=(T.cu||"?")+" min timer"}}}
 
 const score=()=>{let s=0,m=0,a=0;T.list.forEach(u=>{const x=T.res[u.id];if(x){a++;s+=x.s;m+=x.m}});return {s,m,a}};
 const status=()=>{const mc=T.list.filter(u=>u.type=="mcq"),ans=mc.filter(u=>T.ans[u.id]).length,x=score();
@@ -572,7 +606,7 @@ function practice(){stop();const r=mount();
   <div class="tm-row"><button class="btn alt" data-pad>+ Working space</button><button class="btn alt" data-type>⌨ Type answer</button></div>
   <div class="tm-pad" hidden><canvas class="tm-dr" data-id="${u.id}" data-k="pad" style="aspect-ratio:1/${pd||.9}"></canvas><div class="tm-row"><button class="btn alt" data-more>+ More space</button></div></div>
   <textarea hidden data-ty placeholder="Type your answer or working here…">${esc(T.typed[u.id]||"")}</textarea></article>`};
- r.innerHTML=`<button class="ghost" id="tm-back">← Change selection</button><h2>${esc(SUBJ[T.code])} practice</h2>
+ r.innerHTML=`<button class="ghost" id="tm-back">← Change selection</button><h2>${esc(SUBJ[T.code].n)} practice</h2>
  <div class="tm-tool"><span id="tm-t">${T.tm=="none"?"No timer":""}</span><button data-dr aria-pressed="${DR.on}">✍ Draw: ${DR.on?"On":"Off"}</button><button data-tool="pen" aria-pressed="${DR.tool=="pen"}">Pen</button><button data-tool="era" aria-pressed="${DR.tool=="era"}">Eraser</button>
  ${["#1a1a1a","#1f4fe0","#d62d20"].map(c=>`<button class="c" data-col="${c}" style="background:${c}" aria-pressed="${DR.col==c}" aria-label="colour"></button>`).join("")}<button data-undo>Undo</button></div>
  <div id="tm-sumw"></div>`+T.list.map(card).join("")+`<div class="tm-bar"><span id="tm-sc">${status()}</span><span><button class="btn alt" id="tm-pdf2">Printable PDF</button> <button class="btn" id="tm-fin">Finish</button></span></div>`;
@@ -586,7 +620,7 @@ function practice(){stop();const r=mount();
   document.getElementById("tm-sumw").innerHTML=`<div class="tm-sum">${auto?"Time's up. ":""}${m?`Multiple choice score: ${s} / ${m} (${Math.round(100*s/m)}%). `:""}${T.list.some(u=>u.type!="mcq")?"For the written questions, open each mark scheme and enter your own marks.":""}</div>`;upd();scrollTo({top:0,behavior:"smooth"})}
  r.oninput=e=>{if(e.target.dataset.ty!==undefined){const u=T.list[+e.target.closest(".tm-q").dataset.i];T.typed[u.id]=e.target.value}};
  r.onclick=e=>{const t=e.target.closest("button");if(!t)return;const d=t.dataset;
-  if(t.id=="tm-back"){stop();setup();return}
+  if(t.id=="tm-back"){stop();setup(true);return}
   if(t.id=="tm-pdf2"){printPdf(T.list);return}
   if(t.id=="tm-fin"){if(!T.fin&&!confirm("Finish and mark now?"))return;finish(false);return}
   if("dr" in d){DR.on=!DR.on;r.classList.toggle("drawing",DR.on);t.setAttribute("aria-pressed",DR.on);t.textContent="✍ Draw: "+(DR.on?"On":"Off");return}
@@ -623,7 +657,7 @@ async function printPdf(L){const P=document.getElementById("tm-print");P.innerHT
    const cv=document.createElement("canvas");cv.width=w;cv.height=take;cv.getContext("2d").drawImage(img,0,top,w,take,0,0,w,take);pg.appendChild(cv);y+=take*k;top+=take;
    if(top<h)np()}}
  np();const mcq=L.some(u=>u.type=="mcq");
- const hd=document.createElement("div");hd.className="lb";hd.style.cssText="height:auto;font-size:14pt;line-height:8mm";hd.textContent=`${SUBJ[T.code]} topical questions · ${L.length} questions · ${L.reduce((a,u)=>a+u.marks,0)} marks`;pg.appendChild(hd);y+=9;
+ const hd=document.createElement("div");hd.className="lb";hd.style.cssText="height:auto;font-size:14pt;line-height:8mm";hd.textContent=`${SUBJ[T.code].n} topical questions · ${L.length} questions · ${L.reduce((a,u)=>a+u.marks,0)} marks`;pg.appendChild(hd);y+=9;
  for(let i=0;i<L.length;i++)await place(L[i].q_file,(i+1)+".");
  np();const h2=document.createElement("div");h2.className="lb";h2.style.cssText="height:auto;font-size:14pt;line-height:8mm";h2.textContent="Mark scheme";pg.appendChild(h2);y+=9;
  if(mcq){const k=document.createElement("div");k.className="key";k.style.cssText="display:grid;grid-template-columns:repeat(5,1fr);gap:2mm;margin-bottom:4mm";
@@ -639,11 +673,11 @@ const signed=()=>who()!=="guest";
 const card=()=>{if(document.getElementById("tm-entry"))return;const h=A.querySelector(".hero");if(!h)return;
  const s=document.createElement("section");s.id="tm-entry";s.className="tm-card";
  s.innerHTML=`<div><b>Topical Maker</b><span class="d">Practise past-paper questions by topic, with mark schemes. Works on phone too.</span></div><button class="btn" type="button">${signed()?"Open":"🔒 Sign in to unlock"}</button>`;
- s.querySelector("button").onclick=()=>{if(!signed()){const b=document.querySelector("#acct button");if(b)b.click();return}location.hash="topical";setup()};h.after(s)};
+ s.querySelector("button").onclick=()=>{if(!signed()){const b=document.querySelector("#acct button");if(b)b.click();return}location.hash="topical";setup(true)};h.after(s)};
 const oh=window.home;window.home=function(){oh();card();if(location.hash=="#topical")history.replaceState(null,"",location.pathname+location.search)};
 const lg=document.getElementById("home");if(lg)lg.onclick=()=>window.home();
 document.addEventListener("sh-auth",()=>{stop();document.getElementById("tm-entry")?.remove();card()});
-card();if(location.hash=="#topical"&&signed())setup();
+card();if(location.hash=="#topical"&&signed())setup(true);
 })();
 </script>
 
