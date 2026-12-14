@@ -440,6 +440,12 @@ touch();enhance();
 })();
 </script>
 <style id="tm-css">
+.tm-chip:disabled{opacity:.45;cursor:not-allowed}
+.tm-calc{position:fixed;right:12px;bottom:90px;z-index:50;width:300px;max-width:calc(100vw - 24px);box-sizing:border-box;padding:10px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 30px rgba(0,0,0,.25)}
+.tm-calc[hidden]{display:none}.cc-h{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--muted);cursor:move;touch-action:none;user-select:none}
+.tm-calc button{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;min-height:36px;padding:0;font:600 14px system-ui;cursor:pointer;touch-action:manipulation}
+.cc-h button{width:32px;min-height:30px}.cc-e{min-height:20px;text-align:right;color:var(--muted);overflow-wrap:anywhere}.tm-calc output{display:block;text-align:right;font-size:26px;font-weight:700;margin-bottom:6px;overflow-wrap:anywhere}
+.cc-k{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}.tm-calc .d{font-size:17px;background:var(--surface)}.tm-calc .eq{background:var(--brand);color:var(--brand-ink)}
 .tm-in{width:100%;box-sizing:border-box;padding:10px 12px;margin:0 0 8px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:16px}
 .tm-tk{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}.tm-tk label{display:flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer}
 .tm-card{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin:0 0 18px}
@@ -625,20 +631,21 @@ document.addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey||e.altKey||e.tar
 function setup(fresh){stop();T.active=false;if(!signed()){window.home();return}const y=scrollY,r=mount(!fresh),b=T.bank,cf=T.code?SUBJ[T.code].p:{};
  const grp=c=>c.split(".")[0];
  let h=`<div class="tm-top" style="display:flex;justify-content:space-between;align-items:center"><button class="ghost" id="tm-back">← Back</button><button class="ghost" id="tm-hist">🕘 History</button></div><h2>Topical Maker</h2><p class="sub">Practise past-paper questions by topic, with the mark scheme. Cropped from real papers, 2020 onwards.</p>
- <section class="tm-s"><div class="tm-sh"><span class="tm-n">1</span>Subject</div><div class="tm-chips">${Object.entries(SUBJ).map(([c,o])=>`<button class="tm-chip" aria-pressed="${T.code==c}" data-s="${c}">${o.n}</button>`).join("")}</div>
+ <section class="tm-s"><div class="tm-sh"><span class="tm-n">1</span>Stage</div><div class="tm-chips">${STAGES.map(([n,on])=>`<button class="tm-chip" aria-pressed="${on}" ${on?"":"disabled"}>${n}${on?"":"<small>soon</small>"}</button>`).join("")}</div></section>
+ <section class="tm-s"><div class="tm-sh"><span class="tm-n">2</span>Subject</div><div class="tm-chips">${Object.entries(SUBJ).map(([c,o])=>`<button class="tm-chip" aria-pressed="${T.code==c}" data-s="${c}">${o.n}</button>`).join("")}</div>
  ${T.err?`<div class="tm-note">${esc(T.err)}</div>`:""}${T.loading?`<p class="sub">Loading…</p>`:""}</section>`;
  if(b){const P=Object.keys(cf),n=total();
   h+=revise();
-  h+=`<section class="tm-s"><div class="tm-sh"><span class="tm-n">2</span>Papers</div><div class="tm-chips">${P.map(p=>`<button class="tm-chip" aria-pressed="${T.papers.has(p)}" data-p="${p}">${cf[p][0]}<small>${b.units.filter(u=>String(u.paper)==p).length}</small></button>`).join("")}</div></section>`;
+  h+=`<section class="tm-s"><div class="tm-sh"><span class="tm-n">3</span>Papers</div><div class="tm-chips">${P.map(p=>`<button class="tm-chip" aria-pressed="${T.papers.has(p)}" data-p="${p}">${cf[p][0]}<small>${b.units.filter(u=>String(u.paper)==p).length}</small></button>`).join("")}</div></section>`;
   const gs={};Object.keys(b.topics).forEach(c=>(gs[grp(c)]=gs[grp(c)]||[]).push(c));
   const nsel=T.topics.size,ntot=Object.keys(b.topics).length;
-  h+=`<section class="tm-s"><div class="tm-sh"><span class="tm-n">3</span>Topics<span class="tm-sp"></span><button class="ghost sm" id="${nsel==ntot?"tm-clr":"tm-all"}">${nsel==ntot?"Clear all":"Select all"}</button></div>
+  h+=`<section class="tm-s"><div class="tm-sh"><span class="tm-n">4</span>Topics<span class="tm-sp"></span><button class="ghost sm" id="${nsel==ntot?"tm-clr":"tm-all"}">${nsel==ntot?"Clear all":"Select all"}</button></div>
   <input id="tm-q" class="tm-in" type="search" placeholder="Search topics, e.g. enzymes" aria-label="Search topics" value="${esc(T.q)}"><div id="tm-hits">${hits()}</div><div id="tm-accs" ${T.q.trim()?"hidden":""}>
   ${Object.keys(gs).sort((a,b)=>a-b).map(g=>{const L=gs[g],on=L.filter(c=>T.topics.has(c)).length,op=T.open.has(g);
    return `<div class="tm-acc ${op?"open":""}"><div class="tm-ah"><button class="tm-at" data-gt="${g}" aria-expanded="${op}"><span class="tm-ar">▸</span><b>${g}. ${esc(b.groups[g]||"")}</b>${on?`<span class="tm-bd">${on}/${L.length}</span>`:`<span class="tm-cn">${L.length}</span>`}</button><button class="ghost sm" data-ga="${g}">${on==L.length?"Clear":"All"}</button></div>
    ${op?`<div class="tm-ab2">${L.map(c=>{const k=b.units.filter(u=>T.papers.has(String(u.paper))&&u.tags.includes(c)&&fits(u)).length;return `<label class="tm-t ${T.topics.has(c)?"on":""}"><input type="checkbox" data-t="${c}" ${T.topics.has(c)?"checked":""}><span>${c} ${esc(b.topics[c])}</span><span class="n">${k}</span></label>`}).join("")}</div>`:""}</div>`}).join("")}</div></section>
-  <section class="tm-s"><div class="tm-sh"><span class="tm-n">4</span>How many questions?</div>${[...T.papers].sort().filter(p=>cf[p]).map(p=>`<div class="tm-cr"><div class="tm-cl">${cf[p][0]}</div><div class="tm-chips">${cf[p][1].map(v=>`<button class="tm-chip sm" aria-pressed="${T.cnt[p]==v}" data-c="${p}" data-v="${v}">${v}${cf[p][3]==v?`<small>real exam</small>`:""}</button>`).join("")}<button class="tm-chip sm" aria-pressed="${T.cnt[p]=="Infinity"}" data-c="${p}" data-v="Infinity">All from topics<small>${avail(p).length} question${avail(p).length==1?"":"s"}</small></button></div></div>`).join("")||`<p class="sub">Pick at least one paper.</p>`}</section>
-  <section class="tm-s"><div class="tm-sh"><span class="tm-n">5</span>Options</div>${filterUI(b)}<div class="tm-cl">Time limit</div><div class="tm-chips">${[["none","None"],["auto","Exam pace"],["15","15 min"],["30","30 min"],["45","45 min"],["60","60 min"],["90","90 min"],["120","120 min"],["custom","Custom"]].map(([v,t])=>`<button class="tm-chip sm" aria-pressed="${T.tm==v}" data-tm="${v}">${t}</button>`).join("")}</div>
+  <section class="tm-s"><div class="tm-sh"><span class="tm-n">5</span>How many questions?</div>${[...T.papers].sort().filter(p=>cf[p]).map(p=>`<div class="tm-cr"><div class="tm-cl">${cf[p][0]}</div><div class="tm-chips">${cf[p][1].map(v=>`<button class="tm-chip sm" aria-pressed="${T.cnt[p]==v}" data-c="${p}" data-v="${v}">${v}${cf[p][3]==v?`<small>real exam</small>`:""}</button>`).join("")}<button class="tm-chip sm" aria-pressed="${T.cnt[p]=="Infinity"}" data-c="${p}" data-v="Infinity">All from topics<small>${avail(p).length} question${avail(p).length==1?"":"s"}</small></button></div></div>`).join("")||`<p class="sub">Pick at least one paper.</p>`}</section>
+  <section class="tm-s"><div class="tm-sh"><span class="tm-n">6</span>Options</div>${filterUI(b)}<div class="tm-cl">Time limit</div><div class="tm-chips">${[["none","None"],["auto","Exam pace"],["15","15 min"],["30","30 min"],["45","45 min"],["60","60 min"],["90","90 min"],["120","120 min"],["custom","Custom"]].map(([v,t])=>`<button class="tm-chip sm" aria-pressed="${T.tm==v}" data-tm="${v}">${t}</button>`).join("")}</div>
   ${T.tm=="custom"?`<div class="tm-cu"><input id="tm-cu" type="number" min="1" max="300" inputmode="numeric" value="${esc(T.cu)}"> minutes</div>`:""}
   <div class="tm-chips" style="margin-top:14px"><button class="tm-chip sm" aria-pressed="${T.shuffle}" data-o="sh">🔀 Shuffle</button><button class="tm-chip sm" aria-pressed="${T.unseen}" data-o="un">Skip ones I've done</button></div></section>
   <section class="tm-s"><div class="tm-sh">Open a shared set</div><input id="tm-code" class="tm-in" placeholder="Paste a set link or code" aria-label="Set link or code"><button class="btn alt" id="tm-open">Open set</button></section>
@@ -688,6 +695,38 @@ function initCv(cv){const key=cv.dataset.id+"|"+cv.dataset.k,st=getS(key);let cu
  cv.onpointerup=cv.onpointercancel=()=>{cur=null};
  new ResizeObserver(rd).observe(cv)}
 
+/* calculator: allowed subjects; maths only when every question is Paper 4 */
+const STAGES=[["IGCSE",true],["O-Level",false],["AS/A-Level",false],["GCSE",false]];
+const CALC=["0450","0455","0625","0610","0620","0580"];
+function calcEval(src,ans){const t=src.match(/\d*\.?\d+(E−?\d+)?\.?|asin|acos|atan|sin|cos|tan|log|ln|Ans|\S/g)||[];let i=0;
+ const F={sin:x=>Math.sin(x*Math.PI/180),cos:x=>Math.cos(x*Math.PI/180),tan:x=>Math.tan(x*Math.PI/180),asin:x=>Math.asin(x)*180/Math.PI,acos:x=>Math.acos(x)*180/Math.PI,atan:x=>Math.atan(x)*180/Math.PI,log:Math.log10,ln:Math.log,"√":Math.sqrt};
+ const starts=x=>x!==undefined&&(/^[\d.(π√]/.test(x)||x=="Ans"||x in F);
+ const expr=()=>{let v=term();while(t[i]=="+"||t[i]=="−")v=t[i++]=="+"?v+term():v-term();return v};
+ const term=()=>{let v=unary();for(;;){if(t[i]=="×"){i++;v*=unary()}else if(t[i]=="÷"){i++;v/=unary()}else if(starts(t[i]))v*=unary();else return v}};
+ const unary=()=>t[i]=="−"?(i++,-unary()):power();
+ const power=()=>{let v=atom();while(t[i]=="²"||t[i]=="%")v=t[i++]=="²"?v*v:v/100;if(t[i]=="^"){i++;v=Math.pow(v,unary())}return v};
+ const atom=()=>{const x=t[i++];if(x=="("){const v=expr();if(t[i]==")")i++;return v}if(x=="π")return Math.PI;if(x=="Ans")return ans;if(x in F)return F[x](atom());const n=Number(String(x).replace("−","-"));if(x===undefined||isNaN(n))throw 0;return n};
+ const v=expr();if(i<t.length||!isFinite(v))throw 0;return +v.toPrecision(10)}
+function addCalc(r){if(!CALC.includes(T.code))return;
+ const open=document.createElement("button");open.textContent="🧮 Calculator";r.querySelector(".tm-tool").appendChild(open);
+ if(T.code=="0580"&&!T.list.every(u=>u.paper==4)){open.onclick=e=>{e.stopPropagation();toast("The calculator only works in Paper 4 sessions.")};return}
+ const keys="sin( cos( tan( √( ^ asin( acos( atan( log( ln( ( ) π ² % 7 8 9 DEL AC 4 5 6 × ÷ 1 2 3 + − 0 . ×10ˣ Ans =".split(" ");
+ const p=document.createElement("div");p.className="tm-calc";p.hidden=true;p.tabIndex=-1;p.setAttribute("aria-label","Calculator");
+ p.innerHTML=`<div class="cc-h"><span>Calculator (degrees)</span><button data-cc="x" aria-label="Close calculator">✕</button></div><div class="cc-e"></div><output>0</output><div class="cc-k">${keys.map(k=>`<button data-cc="${k}" class="${k=="="?"eq":/^[\d.]$/.test(k)?"d":""}">${k.length>1&&k.endsWith("(")?k.slice(0,-1).replace(/^a(\w+)/,"$1⁻¹"):k}</button>`).join("")}</div>`;
+ r.appendChild(p);let x="",ans=0,done=false;const E=p.querySelector(".cc-e"),O=p.querySelector("output");
+ const press=k=>{if(k=="x"){p.hidden=true;return}
+  if(k=="AC"){x="";O.textContent="0";done=false}
+  else if(k=="DEL"){x=x.replace(/(a?(sin|cos|tan)\(|log\(|ln\(|√\(|Ans|.)$/,"");done=false}
+  else if(k=="="){if(!x)return;try{ans=calcEval(x,ans);O.textContent=String(ans).replace("-","−")}catch(e){O.textContent="Math error"}done=true}
+  else{if(k=="×10ˣ")k="E";if(done){x=/^([+−×÷^²%])$/.test(k)?"Ans":"";done=false}x+=k}
+  E.textContent=x.replace(/E/g,"ᴇ")};
+ open.onclick=e=>{e.stopPropagation();p.hidden=!p.hidden;if(!p.hidden)p.focus({preventScroll:true})};
+ p.onclick=e=>{e.stopPropagation();const b=e.target.closest("button");if(b)press(b.dataset.cc)};
+ p.onkeydown=e=>{const k={"*":"×","/":"÷","-":"−",Enter:"=","=":"=",Backspace:"DEL",Delete:"AC",Escape:"x"}[e.key]||(/^[\d.+()^%]$/.test(e.key)?e.key:"");if(k){e.preventDefault();press(k)}};
+ const h=p.querySelector(".cc-h");h.onpointerdown=e=>{if(e.target.closest("button"))return;const b=p.getBoundingClientRect(),dx=e.clientX-b.left,dy=e.clientY-b.top;h.setPointerCapture(e.pointerId);
+  h.onpointermove=m=>{p.style.left=Math.max(0,Math.min(innerWidth-b.width,m.clientX-dx))+"px";p.style.top=Math.max(0,Math.min(innerHeight-b.height,m.clientY-dy))+"px";p.style.right=p.style.bottom="auto"};
+  h.onpointerup=h.onpointercancel=()=>h.onpointermove=null}}
+
 function practice(){stop();T.active=true;T.start=Date.now();T.warn=false;T.rid=null;const r=mount();
  const card=(u,i)=>{const mc=u.type=="mcq",pd=T.pads[u.id];return `<article class="tm-q" data-i="${i}"><div class="tm-h"><b>${i+1}.</b><span class="pill">${esc(lab(u))}</span><span class="pill">${u.marks} mark${u.marks==1?"":"s"}</span>${u.tags.map(c=>`<span class="pill">${c} ${esc(T.bank.topics[c]||"")}</span>`).join("")}${flagBtn(u)}</div>
   <div class="tm-w"><img src="${url(u.q_file)}" loading="lazy" alt="Question ${i+1}"><canvas class="tm-dr" data-id="${u.id}" data-k="img"></canvas></div>
@@ -702,7 +741,7 @@ function practice(){stop();T.active=true;T.start=Date.now();T.warn=false;T.rid=n
  <div class="tm-tool"><span id="tm-t">${T.tm=="none"?"No timer":""}</span><button data-dr aria-pressed="${DR.on}">✍ Draw: ${DR.on?"On":"Off"}</button><button data-tool="pen" aria-pressed="${DR.tool=="pen"}">Pen</button><button data-tool="era" aria-pressed="${DR.tool=="era"}">Eraser</button>
  ${["#1a1a1a","#1f4fe0","#d62d20"].map(c=>`<button class="c" data-col="${c}" style="background:${c}" aria-pressed="${DR.col==c}" aria-label="colour"></button>`).join("")}<button data-undo>Undo</button></div>
  <div id="tm-sumw"></div>`+T.list.map(card).join("")+`<div id="tm-warn"></div><div class="tm-bar"><span id="tm-sc">${status()}</span><span><button class="btn alt" id="tm-pdf2">Printable PDF</button> <button class="btn alt" id="tm-share">Share set</button> <button class="btn alt" id="tm-quit">Quit</button> <button class="btn" id="tm-fin">Finish</button><button class="btn" id="tm-ret" hidden>Return</button></span></div>`;
- r.classList.toggle("drawing",DR.on);r.querySelectorAll("canvas.tm-dr").forEach(initCv);
+ addCalc(r);r.classList.toggle("drawing",DR.on);r.querySelectorAll("canvas.tm-dr").forEach(initCv);
  const upd=()=>{document.getElementById("tm-sc").textContent=status();if(T.warn&&!T.fin)showWarn(false)};
  const pend=()=>({m:T.list.filter(u=>u.type=="mcq"&&!T.ans[u.id]),w:T.list.filter(u=>u.type!="mcq"&&!T.res[u.id])});
  function toast(x){document.querySelectorAll(".tm-toast").forEach(e=>e.remove());const d=document.createElement("div");d.className="tm-toast";d.textContent=x;document.body.appendChild(d);setTimeout(()=>d.remove(),4200)}
