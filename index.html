@@ -440,6 +440,8 @@ touch();enhance();
 })();
 </script>
 <style id="tm-css">
+.tm-in{width:100%;box-sizing:border-box;padding:10px 12px;margin:0 0 8px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:16px}
+.tm-tk{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}.tm-tk label{display:flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer}
 .tm-card{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin:0 0 18px}
 .tm-card b{font-size:18px}.tm-card span.d{display:block;color:var(--muted);font-size:14px;margin-top:2px}
 .tm h2{font-size:26px;margin:6px 0}.tm h3{font-size:17px;margin:22px 0 8px}.tm .sub{color:var(--muted);margin:0 0 6px}
@@ -558,16 +560,25 @@ const DR={on:false,tool:"pen",col:"#1a1a1a",last:null};
 const url=f=>TM_BASE+"bank_"+T.code+"/"+f;
 const mount=keep=>{A.innerHTML="";const d=document.createElement("div");d.className="tm";A.appendChild(d);if(!keep)scrollTo(0,0);return d};
 const lab=u=>`${u.season} ${u.year} · Paper ${u.paper}${u.variant} · Q${u.qnum}${u.parts&&u.parts.length?" "+u.parts.join(", "):""}`;
-const avail=p=>T.bank?T.bank.units.filter(u=>String(u.paper)==p&&u.tags.some(t=>T.topics.has(t))&&(!T.unseen||!done(u))):[];
+const avail=p=>T.bank?T.bank.units.filter(u=>String(u.paper)==p&&u.tags.some(t=>T.topics.has(t))&&fits(u)&&(!T.unseen||!done(u))):[];
+const fits=u=>(!T.yr||+u.year>=T.yr)&&(!T.ses||u.season==T.ses)&&(!T.hard||u.marks>=4);
+const filtered=()=>!!(T.yr||T.ses||T.hard);
+const chip=(on,attr,label)=>`<button class="tm-chip sm" aria-pressed="${on}" ${attr}>${label}</button>`;
+const filterUI=b=>`<div class="tm-cl">Year</div><div class="tm-chips">${[0,2022,2023,2024].map(y=>chip(T.yr==y,`data-yr="${y}"`,y?y+" onwards":"All years")).join("")}</div>
+ <div class="tm-cl">Session</div><div class="tm-chips">${["",...new Set(b.units.map(u=>u.season))].map(v=>chip(T.ses==v,`data-ses="${esc(v)}"`,v?esc(v)+" only":"All sessions")).join("")}</div>
+ <div class="tm-cl">Difficulty</div><div class="tm-chips">${chip(T.hard,"data-hard","Hard ones only (4+ marks)")}</div>`;
+/* topic search */
+const hits=()=>{const b=T.bank,q=T.q.trim().toLowerCase();if(!q)return"";const L=Object.keys(b.topics).filter(c=>(c+" "+b.topics[c]+" "+(b.groups[c.split(".")[0]]||"")).toLowerCase().includes(q));
+ return L.map(c=>`<label class="tm-t"><input type="checkbox" data-t="${c}" ${T.topics.has(c)?"checked":""}><span>${c} ${esc(b.topics[c])}</span><span class="n">${b.units.filter(u=>T.papers.has(String(u.paper))&&u.tags.includes(c)&&fits(u)).length}</span></label>`).join("")||`<p class="sub">No topic matches that.</p>`};
 const total=()=>[...T.papers].reduce((a,p)=>a+Math.min(avail(p).length,+T.cnt[p]),0);
 const order=(L,n)=>{L=L.slice();if(T.shuffle){for(let i=L.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[L[i],L[j]]=[L[j],L[i]]}}
  else L.sort((a,b)=>b.year-a.year||a.variant-b.variant||a.qnum-b.qnum);return L.slice(0,n)};
 const build=()=>[...T.papers].sort().flatMap(p=>order(avail(p),+T.cnt[p]));
 const secs=L=>{if(T.tm=="none")return 0;if(T.tm=="auto")return Math.ceil(L.reduce((a,u)=>a+(u.type=="mcq"?67.5:u.paper==6||u.type=="whole"?90*u.marks:56.25*u.marks),0)/60)*60;
  const m=T.tm=="custom"?+T.cu:+T.tm;return Math.max(1,m||1)*60};
-const stop=()=>{if(T.iv){clearInterval(T.iv);T.iv=null}};
+const stop=()=>{clearInterval(T.iv2);if(T.iv){clearInterval(T.iv);T.iv=null}};
 
-async function loadBank(c){T.code=c;T.bank=banks[c]||null;T.err="";T.topics=new Set();T.open=new Set(["1"]);{const cf=SUBJ[c].p;T.papers=new Set(Object.keys(cf));T.cnt={};Object.keys(cf).forEach(p=>T.cnt[p]=cf[p][2])}
+async function loadBank(c){T.code=c;T.bank=banks[c]||null;T.err="";T.topics=new Set();T.open=new Set(["1"]);T.yr=0;T.ses="";T.hard=false;T.q="";{const cf=SUBJ[c].p;T.papers=new Set(Object.keys(cf));T.cnt={};Object.keys(cf).forEach(p=>T.cnt[p]=cf[p][2])}
  if(TM_BASE.includes("YOURNAME")){T.err="Topical Maker is not connected yet. Open Cambridge_Hub.html in Notepad, search for TM_BASE and replace the address with your GitHub Pages address.";return setup()}
  if(!T.bank){T.loading=true;setup();
   try{const r=await fetch(url("bank_"+c+".json"));if(!r.ok)throw 0;banks[c]=T.bank=await r.json()}
@@ -575,13 +586,41 @@ async function loadBank(c){T.code=c;T.bank=banks[c]||null;T.err="";T.topics=new 
   T.loading=false}
  setup()}
 
-function start(L){T.list=L;T.res={};T.ans={};T.str={};T.pads={};T.typed={};T.fin=false;T.warn=false;T.rid=null;practice()}
+function start(L){T.list=L;T.res={};T.ans={};T.str={};T.pads={};T.typed={};T.fin=false;T.warn=false;T.rid=null;T.spent={};T.cur=null;practice()}
 function startRevision(kind,topic){const M=mine(),P=prog();let L;
  if(topic){const rank=u=>!done(u)?0:wrong(u)?1:2;L=order(M.filter(u=>u.tags.includes(topic)),Infinity).sort((a,b)=>rank(a)-rank(b)).slice(0,10)}
  else{const key=u=>kind=="flag"?"*"+u.id:u.id;L=M.filter(kind=="flag"?flagged:wrong).sort((a,b)=>P[key(a)].t-P[key(b)].t).slice(0,20)}
  if(!L.length)return;L.sort((a,b)=>a.paper-b.paper);
  T.kind=topic?"Weak topic":kind=="flag"?"Flagged":"Mistakes";
  T.topics=new Set(topic?[topic]:L.flatMap(u=>u.tags));T.papers=new Set(L.map(u=>String(u.paper)));start(L)}
+
+/* share a set */
+const b64=s=>btoa(unescape(encodeURIComponent(s))),unb64=s=>decodeURIComponent(escape(atob(s)));
+function share(){const k=b64(JSON.stringify({c:T.code,i:T.list.map(u=>u.id),tm:T.tm,cu:T.cu})),x=location.protocol=="file:"?k:location.origin+location.pathname+"#set="+k;
+ const man=()=>prompt("Copy this and send it:",x);navigator.clipboard?navigator.clipboard.writeText(x).then(()=>alert("Copied. Send it to a friend or your class."),man):man()}
+async function openSet(x){let d;try{d=JSON.parse(unb64(String(x).trim().split("#set=").pop()));if(!SUBJ[d.c]||!Array.isArray(d.i))throw 0}catch(e){alert("That set link or code isn't valid. Copy the whole thing and try again.");return}
+ if(T.active&&!T.fin){alert("Finish or quit your current session first.");return}
+ await loadBank(d.c);if(!T.bank){alert("Couldn't load that subject. Check your connection and try again.");return}
+ const M=new Map(T.bank.units.map(u=>[u.id,u])),L=d.i.map(i=>M.get(i)).filter(u=>u&&SUBJ[d.c].p[u.paper]);
+ if(!L.length||!confirm("Start this shared set of "+L.length+" questions?"+(L.length<d.i.length?" ("+(d.i.length-L.length)+" are no longer in the bank.)":"")))return;
+ T.tm=String(d.tm||"none");T.cu=String(d.cu||"30");T.kind="Shared";T.topics=new Set(L.flatMap(u=>u.tags));T.papers=new Set(L.map(u=>String(u.paper)));start(L)}
+/* time per question */
+const pace=u=>u.type=="mcq"?67.5:u.paper==6||u.type=="whole"?90*u.marks:56.25*u.marks;
+const curQ=()=>{const Q=[...A.querySelectorAll(".tm-q")];if(!Q.length)return null;const seen=q=>{const b=q.getBoundingClientRect();return Math.max(0,Math.min(b.bottom,innerHeight)-Math.max(b.top,0))};
+ if(Q[T.cur]&&seen(Q[T.cur])>80)return Q[T.cur];return Q.reduce((a,q)=>seen(q)>seen(a)?q:a)};
+const mmss=s=>Math.floor(s/60)+":"+String(Math.round(s)%60).padStart(2,"0");
+const timing=()=>[["Multiple choice",u=>u.type=="mcq"],["Written",u=>u.type!="mcq"]].map(([n,f])=>{const L=T.list.filter(u=>f(u)&&T.spent[u.id]>=3);if(!L.length)return"";
+ const a=L.reduce((x,u)=>x+T.spent[u.id],0),p=L.reduce((x,u)=>x+pace(u),0);return `${n}: ${mmss(a/L.length)} per question, exam pace ${mmss(p/L.length)} (${a>p*1.1?"too slow":a<p*.9?"faster than pace":"on pace"})`}).filter(Boolean);
+const timingUI=()=>{const L=timing();return L.length?`<div class="tm-s"><div class="tm-sh">Your timing</div>${L.map(x=>`<p>${x}</p>`).join("")}<details><summary class="sub">Each question</summary>${T.list.map((u,i)=>`<div class="sub">Q${i+1}: ${mmss(T.spent[u.id]||0)} (pace ${mmss(pace(u))})</div>`).join("")}</details><small class="sub">Based on how long each question was on screen, including self-marking.</small></div>`:""};
+/* notes live beside results under "!"+id, so they sync with the account */
+const noteOf=u=>(prog()["!"+u.id]||{}).n||"";
+const ticks=u=>`<div class="tm-tk"><span class="sub">Tick each mark point you got:</span>${Array.from({length:u.marks},(_,i)=>`<label><input type="checkbox" data-tk> ${i+1}</label>`).join("")}</div>`;
+/* keyboard: A-D answer, arrows move, F flag */
+document.addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey||e.altKey||e.target.closest?.("input,textarea,select")||document.querySelector(".au-ov:not([hidden])"))return;
+ const q=curQ();if(!q)return;const k=e.key.toLowerCase(),Q=[...A.querySelectorAll(".tm-q")],i=Q.indexOf(q);
+ if("abcd".includes(k)&&k.length==1){const b=q.querySelector(`[data-l="${k.toUpperCase()}"]`);if(b){T.cur=i;b.click()}}
+ else if(k=="f"){T.cur=i;q.querySelector("[data-flag]").click()}
+ else if(k.startsWith("arrow")){const n=Q[i+(k=="arrowright"||k=="arrowdown"?1:-1)];e.preventDefault();if(n){T.cur=Q.indexOf(n);n.scrollIntoView({block:"start"});scrollBy(0,-70)}}});
 
 function setup(fresh){stop();T.active=false;if(!signed()){window.home();return}const y=scrollY,r=mount(!fresh),b=T.bank,cf=T.code?SUBJ[T.code].p:{};
  const grp=c=>c.split(".")[0];
@@ -594,13 +633,15 @@ function setup(fresh){stop();T.active=false;if(!signed()){window.home();return}c
   const gs={};Object.keys(b.topics).forEach(c=>(gs[grp(c)]=gs[grp(c)]||[]).push(c));
   const nsel=T.topics.size,ntot=Object.keys(b.topics).length;
   h+=`<section class="tm-s"><div class="tm-sh"><span class="tm-n">3</span>Topics<span class="tm-sp"></span><button class="ghost sm" id="${nsel==ntot?"tm-clr":"tm-all"}">${nsel==ntot?"Clear all":"Select all"}</button></div>
+  <input id="tm-q" class="tm-in" type="search" placeholder="Search topics, e.g. enzymes" aria-label="Search topics" value="${esc(T.q)}"><div id="tm-hits">${hits()}</div><div id="tm-accs" ${T.q.trim()?"hidden":""}>
   ${Object.keys(gs).sort((a,b)=>a-b).map(g=>{const L=gs[g],on=L.filter(c=>T.topics.has(c)).length,op=T.open.has(g);
    return `<div class="tm-acc ${op?"open":""}"><div class="tm-ah"><button class="tm-at" data-gt="${g}" aria-expanded="${op}"><span class="tm-ar">▸</span><b>${g}. ${esc(b.groups[g]||"")}</b>${on?`<span class="tm-bd">${on}/${L.length}</span>`:`<span class="tm-cn">${L.length}</span>`}</button><button class="ghost sm" data-ga="${g}">${on==L.length?"Clear":"All"}</button></div>
-   ${op?`<div class="tm-ab2">${L.map(c=>{const k=b.units.filter(u=>T.papers.has(String(u.paper))&&u.tags.includes(c)).length;return `<label class="tm-t ${T.topics.has(c)?"on":""}"><input type="checkbox" data-t="${c}" ${T.topics.has(c)?"checked":""}><span>${c} ${esc(b.topics[c])}</span><span class="n">${k}</span></label>`}).join("")}</div>`:""}</div>`}).join("")}</section>
+   ${op?`<div class="tm-ab2">${L.map(c=>{const k=b.units.filter(u=>T.papers.has(String(u.paper))&&u.tags.includes(c)&&fits(u)).length;return `<label class="tm-t ${T.topics.has(c)?"on":""}"><input type="checkbox" data-t="${c}" ${T.topics.has(c)?"checked":""}><span>${c} ${esc(b.topics[c])}</span><span class="n">${k}</span></label>`}).join("")}</div>`:""}</div>`}).join("")}</div></section>
   <section class="tm-s"><div class="tm-sh"><span class="tm-n">4</span>How many questions?</div>${[...T.papers].sort().filter(p=>cf[p]).map(p=>`<div class="tm-cr"><div class="tm-cl">${cf[p][0]}</div><div class="tm-chips">${cf[p][1].map(v=>`<button class="tm-chip sm" aria-pressed="${T.cnt[p]==v}" data-c="${p}" data-v="${v}">${v}${cf[p][3]==v?`<small>real exam</small>`:""}</button>`).join("")}<button class="tm-chip sm" aria-pressed="${T.cnt[p]=="Infinity"}" data-c="${p}" data-v="Infinity">All from topics<small>${avail(p).length} question${avail(p).length==1?"":"s"}</small></button></div></div>`).join("")||`<p class="sub">Pick at least one paper.</p>`}</section>
-  <section class="tm-s"><div class="tm-sh"><span class="tm-n">5</span>Options</div><div class="tm-cl">Time limit</div><div class="tm-chips">${[["none","None"],["auto","Exam pace"],["15","15 min"],["30","30 min"],["45","45 min"],["60","60 min"],["90","90 min"],["120","120 min"],["custom","Custom"]].map(([v,t])=>`<button class="tm-chip sm" aria-pressed="${T.tm==v}" data-tm="${v}">${t}</button>`).join("")}</div>
+  <section class="tm-s"><div class="tm-sh"><span class="tm-n">5</span>Options</div>${filterUI(b)}<div class="tm-cl">Time limit</div><div class="tm-chips">${[["none","None"],["auto","Exam pace"],["15","15 min"],["30","30 min"],["45","45 min"],["60","60 min"],["90","90 min"],["120","120 min"],["custom","Custom"]].map(([v,t])=>`<button class="tm-chip sm" aria-pressed="${T.tm==v}" data-tm="${v}">${t}</button>`).join("")}</div>
   ${T.tm=="custom"?`<div class="tm-cu"><input id="tm-cu" type="number" min="1" max="300" inputmode="numeric" value="${esc(T.cu)}"> minutes</div>`:""}
   <div class="tm-chips" style="margin-top:14px"><button class="tm-chip sm" aria-pressed="${T.shuffle}" data-o="sh">🔀 Shuffle</button><button class="tm-chip sm" aria-pressed="${T.unseen}" data-o="un">Skip ones I've done</button></div></section>
+  <section class="tm-s"><div class="tm-sh">Open a shared set</div><input id="tm-code" class="tm-in" placeholder="Paste a set link or code" aria-label="Set link or code"><button class="btn alt" id="tm-open">Open set</button></section>
   <div class="tm-warn"><b>Before you start:</b> once you press Practise, the session can't be paused. ${T.tm=="none"?"":"The timer keeps running, and "}you can only finish when every question is answered (multiple choice) or marked and saved (written)${T.tm=="none"?"":", or when time runs out"}. Quitting early gives no score.</div>
   <div class="tm-bar tm-act2"><span><b>${n}</b> question${n==1?"":"s"}<small>${n?(T.tm=="none"?"no time limit":T.tm=="auto"?"exam-pace timer":(T.tm=="custom"?T.cu:T.tm)+" min timer"):"choose topics above"}</small></span><span><button class="btn alt" id="tm-pdf" ${n?"":"disabled"}>PDF</button> <button class="btn" id="tm-go" ${n?"":"disabled"}>Practise</button></span></div>`}
  r.innerHTML=h;if(!fresh)scrollTo({top:y,left:0,behavior:"instant"});
@@ -610,6 +651,10 @@ function setup(fresh){stop();T.active=false;if(!signed()){window.home();return}c
   if(d.s){loadBank(d.s);return}
   if(d.rv){startRevision(d.rv);return}
   if(d.wk){startRevision("",d.wk);return}
+  if(d.yr!==undefined){T.yr=+d.yr;setup();return}
+  if(d.ses!==undefined){T.ses=d.ses;setup();return}
+  if(d.hard!==undefined){T.hard=!T.hard;setup();return}
+  if(t.id=="tm-open"){openSet(document.getElementById("tm-code").value);return}
   if(d.p){T.papers.has(d.p)?T.papers.delete(d.p):T.papers.add(d.p);setup();return}
   if(t.id=="tm-all"){Object.keys(T.bank.topics).forEach(c=>T.topics.add(c));setup();return}
   if(t.id=="tm-clr"){T.topics.clear();setup();return}
@@ -622,7 +667,8 @@ function setup(fresh){stop();T.active=false;if(!signed()){window.home();return}c
   if(d.o=="un"){T.unseen=!T.unseen;setup();return}
   if(t.id=="tm-go"){if(total()>BIG&&!confirm(total()+" questions is a very big session. It may be slow to load, especially on a phone. Start anyway?"))return;T.kind="";start(build())}
   if(t.id=="tm-pdf"){printPdf(build())}};
- r.oninput=e=>{if(e.target.id=="tm-cu"){T.cu=e.target.value;const sm=r.querySelector(".tm-act2 small");if(sm&&T.tm=="custom")sm.textContent=(T.cu||"?")+" min timer"}}}
+ r.oninput=e=>{if(e.target.id=="tm-q"){T.q=e.target.value;document.getElementById("tm-hits").innerHTML=hits();document.getElementById("tm-accs").hidden=!!T.q.trim()}
+  if(e.target.id=="tm-cu"){T.cu=e.target.value;const sm=r.querySelector(".tm-act2 small");if(sm&&T.tm=="custom")sm.textContent=(T.cu||"?")+" min timer"}}}
 
 const score=()=>{let s=0,m=0,a=0;T.list.forEach(u=>{const x=T.res[u.id];if(x){a++;s+=x.s;m+=x.m}});return {s,m,a}};
 const status=()=>{const mc=T.list.filter(u=>u.type=="mcq"),ans=mc.filter(u=>T.ans[u.id]).length,x=score();
@@ -647,14 +693,15 @@ function practice(){stop();T.active=true;T.start=Date.now();T.warn=false;T.rid=n
   <div class="tm-w"><img src="${url(u.q_file)}" loading="lazy" alt="Question ${i+1}"><canvas class="tm-dr" data-id="${u.id}" data-k="img"></canvas></div>
   ${mc?`<div class="tm-ab">${"ABCD".split("").map(l=>`<button data-l="${l}" class="${T.ans[u.id]==l?"sel":""}">${l}</button>`).join("")}</div><div class="tm-fb"></div>`
   :`<button class="btn alt" data-ms style="margin-top:12px">Show mark scheme</button><div class="tm-ms" hidden>${u.ms_file?`<a href="${url(u.ms_file)}" target="_blank" rel="noopener"><img src="${url(u.ms_file)}" loading="lazy" alt="Mark scheme ${i+1}"></a>`:`<p class="sub">No mark scheme was matched for this one (${esc((u.ms_labels||[]).join(", ")||"no label")}). Check the original paper.</p>`}
-  <div class="tm-self">My marks <input type="number" min="0" max="${u.marks}" inputmode="numeric"> / ${u.marks} <button class="btn" data-sv>Save</button><span class="sub"></span></div></div>`}
-  <div class="tm-row"><button class="btn alt" data-pad>+ Working space</button><button class="btn alt" data-type>⌨ Type answer</button></div>
+  ${ticks(u)}<div class="tm-self">My marks <input type="number" min="0" max="${u.marks}" inputmode="numeric"> / ${u.marks} <button class="btn" data-sv>Save</button><span class="sub"></span></div></div>`}
+  <div class="tm-row"><button class="btn alt" data-pad>+ Working space</button><button class="btn alt" data-type>⌨ Type answer</button><button class="btn alt" data-note>📝 ${noteOf(u)?"My note ✓":"Add note"}</button></div>
+  <textarea hidden data-nt maxlength="500" placeholder="Note to self, e.g. I forgot the limiting factor here">${esc(noteOf(u))}</textarea>
   <div class="tm-pad" hidden><canvas class="tm-dr" data-id="${u.id}" data-k="pad" style="aspect-ratio:1/${pd||.9}"></canvas><div class="tm-row"><button class="btn alt" data-more>+ More space</button></div></div>
   <textarea hidden data-ty placeholder="Type your answer or working here…">${esc(T.typed[u.id]||"")}</textarea></article>`};
  r.innerHTML=`<div class="tm-lock" id="tm-lock">🔒 Session in progress. It can't be paused. Finish every question, or press Quit to leave without a score.</div><h2>${esc(SUBJ[T.code].n)} practice</h2>
  <div class="tm-tool"><span id="tm-t">${T.tm=="none"?"No timer":""}</span><button data-dr aria-pressed="${DR.on}">✍ Draw: ${DR.on?"On":"Off"}</button><button data-tool="pen" aria-pressed="${DR.tool=="pen"}">Pen</button><button data-tool="era" aria-pressed="${DR.tool=="era"}">Eraser</button>
  ${["#1a1a1a","#1f4fe0","#d62d20"].map(c=>`<button class="c" data-col="${c}" style="background:${c}" aria-pressed="${DR.col==c}" aria-label="colour"></button>`).join("")}<button data-undo>Undo</button></div>
- <div id="tm-sumw"></div>`+T.list.map(card).join("")+`<div id="tm-warn"></div><div class="tm-bar"><span id="tm-sc">${status()}</span><span><button class="btn alt" id="tm-pdf2">Printable PDF</button> <button class="btn alt" id="tm-quit">Quit</button> <button class="btn" id="tm-fin">Finish</button><button class="btn" id="tm-ret" hidden>Return</button></span></div>`;
+ <div id="tm-sumw"></div>`+T.list.map(card).join("")+`<div id="tm-warn"></div><div class="tm-bar"><span id="tm-sc">${status()}</span><span><button class="btn alt" id="tm-pdf2">Printable PDF</button> <button class="btn alt" id="tm-share">Share set</button> <button class="btn alt" id="tm-quit">Quit</button> <button class="btn" id="tm-fin">Finish</button><button class="btn" id="tm-ret" hidden>Return</button></span></div>`;
  r.classList.toggle("drawing",DR.on);r.querySelectorAll("canvas.tm-dr").forEach(initCv);
  const upd=()=>{document.getElementById("tm-sc").textContent=status();if(T.warn&&!T.fin)showWarn(false)};
  const pend=()=>({m:T.list.filter(u=>u.type=="mcq"&&!T.ans[u.id]),w:T.list.filter(u=>u.type!="mcq"&&!T.res[u.id])});
@@ -673,21 +720,27 @@ function practice(){stop();T.active=true;T.start=Date.now();T.warn=false;T.rid=n
   if(go){toast(p.m.length?"Finish all questions first":"Mark every written question first");const f=T.list.findIndex(u=>p.m.includes(u)||p.w.includes(u)),q=r.querySelector(`.tm-q[data-i="${f}"]`);if(q)q.scrollIntoView({behavior:"smooth",block:"center"})}}
  function saveRec(){const cf=SUBJ[T.code].p,ps=[...T.papers].sort();let mcS=0,mcM=0,wS=0,wM=0;
   T.list.forEach(u=>{const q=T.res[u.id];if(u.type=="mcq"){mcM+=u.marks;mcS+=q?q.s:0}else{wM+=u.marks;wS+=q?q.s:0}});
-  const all=T.bank&&T.topics.size==Object.keys(T.bank.topics).length,mock=!!(all&&ps.length&&ps.every(p=>cf[p]&&cf[p][3]&&T.cnt[p]==cf[p][3]));
+  const all=T.bank&&T.topics.size==Object.keys(T.bank.topics).length,mock=!!(all&&!filtered()&&ps.length&&ps.every(p=>cf[p]&&cf[p][3]&&T.cnt[p]==cf[p][3]));
   if(!T.rid)T.rid="~h"+T.start;const pv=prog()[T.rid]||{};
   setp(T.rid,{t:Date.now(),d:pv.d||Date.now(),code:T.code,ids:T.list.map(u=>u.id),sub:SUBJ[T.code].n,kind:T.kind||(mock?"Mock":"Topical"),papers:ps,n:T.list.length,mcS,mcM,wS,wM,s:mcS+wS,m:mcM+wM,
-   el:pv.el!=null?pv.el:Math.round((Date.now()-T.start)/1000),lim:T.tm=="none"?0:secs(T.list),auto:pv.auto!=null?pv.auto:!!T.auto,
+   el:pv.el!=null?pv.el:Math.round((Date.now()-T.start)/1000),lim:T.tm=="none"?0:secs(T.list),ta:pv.ta||timing(),auto:pv.auto!=null?pv.auto:!!T.auto,
    tp:[...T.topics].sort().map(c=>c+" "+(T.bank.topics[c]||"")).slice(0,40)})}
  function unlock(){T.active=false;document.getElementById("tm-quit").hidden=true;document.getElementById("tm-fin").hidden=true;document.getElementById("tm-ret").hidden=false;document.getElementById("tm-lock").hidden=true;document.getElementById("tm-warn").innerHTML="";clearTimeout(T.fx1);clearTimeout(T.fx2);r.querySelectorAll(".tm-miss").forEach(q=>q.classList.remove("tm-miss","fade"))}
+ T.iv2=setInterval(()=>{if(T.fin||!T.active||document.hidden||!r.isConnected)return;const q=curQ();if(q){const id=T.list[+q.dataset.i].id;T.spent[id]=(T.spent[id]||0)+1}},1000);
  if(T.tm!="none"){T.left=secs(T.list);T.end=Date.now()+T.left*1000;const te=document.getElementById("tm-t"),tick=()=>{T.left=Math.max(0,Math.ceil((T.end-Date.now())/1000));te.textContent="⏱ "+tfmt(T.left);te.classList.toggle("low",T.left<=60);if(T.left<=0){stop();finish(true)}};tick();T.iv=setInterval(tick,1000)}
  function finish(auto){if(T.fin)return;T.fin=true;T.auto=!!auto;stop();let s=0,m=0;
   T.list.forEach((u,i)=>{if(u.type!="mcq")return;const ok=T.ans[u.id]&&T.ans[u.id]==u.answer;m++;if(ok)s++;T.res[u.id]={s:ok?1:0,m:1};if(T.ans[u.id])setp(u.id,{s:ok?1:0,m:1,a:1,t:Date.now()});
    const q=r.querySelector(`.tm-q[data-i="${i}"]`);q.querySelectorAll(".tm-ab button").forEach(b=>{b.disabled=true;if(u.answer&&b.dataset.l==u.answer)b.classList.add("ok");else if(b.dataset.l==T.ans[u.id])b.classList.add("no")});
    const fb=q.querySelector(".tm-fb");fb.className="tm-fb "+(ok?"ok":"no");fb.textContent=!u.answer?"No answer key was found.":ok?"✓ Correct":T.ans[u.id]?"✗ Wrong. The answer is "+u.answer:"Not answered. The answer is "+u.answer});
-  document.getElementById("tm-sumw").innerHTML=`<div class="tm-sum">${auto?"Time's up. ":""}${m?`Multiple choice score: ${s} / ${m} (${Math.round(100*s/m)}%). `:""}${T.list.some(u=>u.type!="mcq")?"For the written questions, open each mark scheme and enter your own marks.":""}</div>`;unlock();saveRec();upd();scrollTo({top:0,behavior:"smooth"})}
- r.oninput=e=>{if(e.target.dataset.ty!==undefined){const u=T.list[+e.target.closest(".tm-q").dataset.i];T.typed[u.id]=e.target.value}};
+  document.getElementById("tm-sumw").innerHTML=`<div class="tm-sum">${auto?"Time's up. ":""}${m?`Multiple choice score: ${s} / ${m} (${Math.round(100*s/m)}%). `:""}${T.list.some(u=>u.type!="mcq")?"For the written questions, open each mark scheme and enter your own marks.":""}</div>`+timingUI();unlock();saveRec();upd();scrollTo({top:0,behavior:"smooth"})}
+ r.addEventListener("pointerdown",e=>{const q=e.target.closest(".tm-q");if(q)T.cur=+q.dataset.i});
+ r.oninput=e=>{const D=e.target.dataset,q=e.target.closest(".tm-q");
+  if(D.nt!==undefined){const u=T.list[+q.dataset.i];setp("!"+u.id,{n:e.target.value,t:Date.now()});q.querySelector("[data-note]").textContent="📝 "+(e.target.value?"My note ✓":"Add note")}
+  if(D.tk!==undefined)q.querySelector(".tm-self input").value=q.querySelectorAll("[data-tk]:checked").length;
+  if(e.target.dataset.ty!==undefined){const u=T.list[+e.target.closest(".tm-q").dataset.i];T.typed[u.id]=e.target.value}};
  r.onclick=e=>{const t=e.target.closest("button");if(!t)return;const d=t.dataset;
   if(t.id=="tm-ret"){stop();setup(true);return}
+  if(t.id=="tm-share"){share();return}
   if(t.id=="tm-pdf2"){printPdf(T.list);return}
   if(t.id=="tm-quit"){if(!confirm("Quit this session? It won't be marked or added to your history. Written marks you've already saved are kept."))return;stop();T.active=false;setup(true);return}
   if(t.id=="tm-fin"){if(T.fin)return;const p=pend();if(p.m.length||p.w.length){T.warn=true;showWarn(true);return}if(!confirm("Finish and mark now?"))return;finish(false);return}
@@ -704,7 +757,8 @@ function practice(){stop();T.active=true;T.start=Date.now();T.warn=false;T.rid=n
    T.res[u.id]={s:v,m:u.marks};setp(u.id,{s:v,m:u.marks,t:Date.now()});q.querySelector(".tm-self .sub").textContent="Saved ✓";if(T.fin)saveRec();upd();return}
   if("pad" in d){const p=q.querySelector(".tm-pad");p.hidden=!p.hidden;if(!p.hidden&&!T.pads[u.id])T.pads[u.id]=.9;t.textContent=p.hidden?"+ Working space":"Hide working space";const c=p.querySelector("canvas");c._rd&&c._rd();return}
   if("more" in d){T.pads[u.id]=(T.pads[u.id]||.9)+.6;q.querySelector(".tm-pad canvas").style.aspectRatio="1/"+T.pads[u.id];return}
-  if("type" in d){const x=q.querySelector("textarea");x.hidden=!x.hidden;if(!x.hidden)x.focus();return}}}
+  if("note" in d){const x=q.querySelector("[data-nt]");x.hidden=!x.hidden;if(!x.hidden)x.focus();return}
+  if("type" in d){const x=q.querySelector("[data-ty]");x.hidden=!x.hidden;if(!x.hidden)x.focus();return}}}
 
 
 function showHist(){stop();T.active=false;const r=mount(),L=hist();
@@ -714,6 +768,7 @@ function showHist(){stop();T.active=false;const r=mount(),L=hist();
   <div class="r" style="margin-top:6px"><span style="font-weight:700;font-size:22px">${h.s}/${h.m} <small>(${pc}%)</small></span><span class="sub">${h.n} questions · Paper ${esc(h.papers.join(", "))}</span></div>
   <div class="sub" style="margin-top:6px">${h.mcM?`Multiple choice ${h.mcS}/${h.mcM}`:""}${h.mcM&&h.wM?" · ":""}${h.wM?`Written ${h.wS}/${h.wM}`:""}</div>
   <div class="sub">${h.lim?`Time ${dur(h.el)} of ${dur(h.lim)}`:`Time ${dur(h.el)} (no limit)`}${h.auto?" · ended when time ran out":""}</div>
+  ${(h.ta||[]).map(x=>`<div class="sub">${esc(x)}</div>`).join("")}
   <details style="margin-top:8px"><summary class="sub">${h.tp.length} topic${h.tp.length==1?"":"s"}</summary><div class="tm-chips" style="margin-top:8px">${h.tp.map(t=>`<span class="pill">${esc(t)}</span>`).join("")}</div></details>
   <div style="margin-top:8px" data-box="${esc(h.key)}"><button class="ghost sm" data-del="${esc(h.key)}">Delete</button></div></section>`}).join(""):`<p class="sub">Nothing here yet. Finish a practice set and it will show up.</p>`);
  r.onclick=e=>{const t=e.target.closest("button");if(!t)return;if(t.id=="tm-hb"){setup(true);return}
@@ -730,6 +785,46 @@ addEventListener("beforeunload",e=>{if(T.active&&!T.fin){e.preventDefault();e.re
 
 /* printable PDF: packs images onto A4 pages and splits tall ones at white gaps */
 const BIG=100;
+/* phones and tablets: window.print() there captures the visible page, so write the PDF file ourselves */
+const onMobile=()=>/Android|iPhone|iPad|iPod|Mobile|Silk/i.test(navigator.userAgent)||navigator.maxTouchPoints>1&&(/Macintosh/.test(navigator.userAgent)||matchMedia("(pointer:coarse)").matches);
+async function savePdf(P){
+ const S=7,W=210*S,H=297*S,M=11*S,CW=188*S,pages=[];let cv,x,y,used;
+ const fresh=()=>{cv=document.createElement("canvas");cv.width=W;cv.height=H;x=cv.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,W,H);x.textBaseline="middle";y=M;used=false};
+ const flush=async()=>{if(!used)return;const b=await new Promise(r=>cv.toBlob(r,"image/jpeg",.85));if(!b)throw 0;pages.push(b);cv.width=cv.height=0;used=false};
+ const room=async h=>{if(y+h>H-M&&used){await flush();fresh()}};
+ const text=(t,px,mm,o={})=>{x.font=`${o.w||400} ${mm*S}px Arial,sans-serif`;x.fillStyle=o.c||"#000";x.textAlign=o.a||"left";x.fillText(t,px,y+(o.dy||3)*S,o.max||CW)};
+ const note=document.createElement("div");note.className="tm-toast";document.body.appendChild(note);
+ try{const G=[...P.querySelectorAll(".pg")];
+  for(let n=0;n<G.length;n++){note.textContent=`Making your PDF… page ${n+1} of ${G.length}`;fresh();
+   for(const e of G[n].children){
+    if(e.classList.contains("qb")){const c=e.querySelector("canvas"),w=(parseFloat(c.style.width)||188)*S,h=c.height*w/c.width;await room(5*S+h);
+     const l=e.querySelector(".cap b").textContent;text(l,M,3.9,{w:700,dy:2.5});text(e.querySelector(".cap span").textContent,M+CW,2.8,{a:"right",c:"#666",dy:2.5,max:CW-12*S});
+     y+=5*S;x.drawImage(c,M,y,w,h);y+=h+5*S;c.width=c.height=0;used=true}
+    else if(e.classList.contains("key")){const K=[...e.children];for(let i=0;i<K.length;i+=5){await room(6*S);K.slice(i,i+5).forEach((k,j)=>text(k.textContent,M+j*CW/5,3.9));y+=6*S;used=true}y+=4*S}
+    else{await room(8*S);const big=e.style.fontSize=="14pt";text(e.textContent,M,big?4.9:3.5,{w:600});y+=(big?9:6)*S;used=true}}
+   await flush()}
+  /* assemble: one JPEG per A4 page */
+  const enc=new TextEncoder(),out=[],off=[];let len=0;
+  const add=v=>{const b=typeof v=="string"?enc.encode(v):v;out.push(b);len+=b.size!==undefined?b.size:b.length};
+  const obj=(id,head,body)=>{off[id]=len;add(`${id} 0 obj\n${head}\n`);if(body!==undefined){add("stream\n");add(body);add("\nendstream\n")}add("endobj\n")};
+  add("%PDF-1.4\n");obj(1,"<</Type/Catalog/Pages 2 0 R>>");
+  obj(2,`<</Type/Pages/Count ${pages.length}/Kids[${pages.map((_,i)=>(3+i*3)+" 0 R").join(" ")}]>>`);
+  pages.forEach((b,i)=>{const id=3+i*3,draw="q 595.28 0 0 841.89 0 0 cm /I Do Q";
+   obj(id,`<</Type/Page/Parent 2 0 R/MediaBox[0 0 595.28 841.89]/Resources<</XObject<</I ${id+2} 0 R>>>>/Contents ${id+1} 0 R>>`);
+   obj(id+1,`<</Length ${draw.length}>>`,draw);
+   obj(id+2,`<</Type/XObject/Subtype/Image/Width ${W}/Height ${H}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${b.size}>>`,b)});
+  const start=len,N=off.length;add(`xref\n0 ${N}\n0000000000 65535 f \n`+off.slice(1).map(o=>String(o).padStart(10,"0")+" 00000 n \n").join("")+`trailer\n<</Size ${N}/Root 1 0 R>>\nstartxref\n${start}\n%%EOF`);
+  pdfReady(new Blob(out,{type:"application/pdf"}),SUBJ[T.code].n.replace(/ /g,"-")+"-questions.pdf")}
+ catch(e){alert("Couldn't make the PDF on this device. Try fewer questions.")}
+ note.remove()}
+/* a fresh tap to save or share: browsers block downloads started long after the first tap */
+function pdfReady(blob,name){document.getElementById("tm-ready")?.remove();const u=URL.createObjectURL(blob),d=document.createElement("div");d.id="tm-ready";
+ d.style.cssText="position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:60;display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:center;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:14px";
+ d.innerHTML=`<b>Your PDF is ready</b><a class="btn" href="${u}" download="${name}">Download</a><button class="btn alt" data-s>Share / print</button><button class="btn alt" data-x>Close</button>`;
+ const f=window.File&&new File([blob],name,{type:blob.type}),can=f&&navigator.canShare&&navigator.canShare({files:[f]});
+ if(!can)d.querySelector("[data-s]").remove();
+ d.onclick=e=>{if(e.target.dataset.s!==undefined)navigator.share({files:[f]}).catch(()=>{});if(e.target.dataset.x!==undefined){d.remove();URL.revokeObjectURL(u)}};
+ document.body.appendChild(d)}
 async function printPdf(L){if(L.length>BIG&&!confirm("A PDF of "+L.length+" questions can take a long time and may freeze your browser, especially on a phone. Make it anyway?"))return;const P=document.getElementById("tm-print");P.innerHTML="";
  /* CAP = usable page height in mm; fits both A4 and US Letter */
  const CAP=250,WMM=188,HEAD=5,GAP=5;let pg=null,y=0,miss=0;
@@ -791,6 +886,7 @@ async function printPdf(L){if(L.length>BIG&&!confirm("A PDF of "+L.length+" ques
   L.forEach((u,i)=>{if(u.type=="mcq"){const s=document.createElement("span");s.innerHTML=`${i+1}. <b>${esc(u.answer||"?")}</b>`;k.appendChild(s)}});pg.appendChild(k);y+=Math.ceil(L.filter(u=>u.type=="mcq").length/5)*6+4}
  for(let i=0;i<L.length;i++){const u=L[i];if(u.type=="mcq")continue;if(u.ms_file)await place(u.ms_file,(i+1)+".",lab(u));else{if(y+14>CAP)np();label((i+1)+". "+lab(u)+"  [no mark scheme matched]")}}
  if(miss&&!confirm(miss+" image(s) could not be loaded (they are marked in the PDF). Print anyway?")){P.innerHTML="";return}
+ if(onMobile()){await savePdf(P);P.innerHTML="";return}
  document.body.classList.add("tm-printing");
  const done=()=>{document.body.classList.remove("tm-printing");P.innerHTML="";removeEventListener("afterprint",done)};
  addEventListener("afterprint",done);setTimeout(()=>window.print(),150)}
@@ -806,6 +902,10 @@ window.tmActive=()=>T.active&&!T.fin;
 const lg=document.getElementById("home");if(lg)lg.onclick=()=>{if(window.tmActive()){document.getElementById("tm-lock")?.scrollIntoView({behavior:"smooth",block:"center"});return}stop();T.active=false;window.home()};
 document.addEventListener("sh-auth",()=>{stop();T.active=false;document.getElementById("tm-entry")?.remove();card()});
 card();if(location.hash=="#topical"&&signed())setup(true);
+let pending="";
+const fromLink=()=>{if(location.hash.startsWith("#set=")){pending=location.hash;history.replaceState(null,"",location.pathname+location.search)}
+ if(!pending)return;if(!signed()){alert("Sign in to open this shared set.");return}const x=pending;pending="";openSet(x)};
+addEventListener("hashchange",fromLink);document.addEventListener("sh-auth",()=>{if(pending&&signed())fromLink()});fromLink();
 })();
 </script>
 
