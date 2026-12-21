@@ -579,7 +579,15 @@ const hits=()=>{const b=T.bank,q=T.q.trim().toLowerCase();if(!q)return"";const L
 const total=()=>[...T.papers].reduce((a,p)=>a+Math.min(avail(p).length,+T.cnt[p]),0);
 const order=(L,n)=>{L=L.slice();if(T.shuffle){for(let i=L.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[L[i],L[j]]=[L[j],L[i]]}}
  else L.sort((a,b)=>b.year-a.year||a.variant-b.variant||a.qnum-b.qnum);return L.slice(0,n)};
-const build=()=>[...T.papers].sort().flatMap(p=>order(avail(p),+T.cnt[p]));
+/* coverage first: one question per selected topic (as far as the count allows), then random/newest fill */
+const cover=(L,n)=>{if(!(n<L.length))return order(L,n);
+ const S=order(L,Infinity),tp=[...T.topics];
+ if(T.shuffle){for(let i=tp.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[tp[i],tp[j]]=[tp[j],tp[i]]}}else tp.sort();
+ const used=new Set(),seen=new Set();
+ for(const c of tp){if(used.size>=n)break;if(seen.has(c))continue;const u=S.find(x=>!used.has(x)&&x.tags.includes(c));if(!u)continue;used.add(u);u.tags.forEach(t=>seen.add(t))}
+ for(const u of S){if(used.size>=n)break;used.add(u)}
+ return S.filter(u=>used.has(u))};
+const build=()=>[...T.papers].sort().flatMap(p=>cover(avail(p),+T.cnt[p]));
 const secs=L=>{if(T.tm=="none")return 0;if(T.tm=="auto")return Math.ceil(L.reduce((a,u)=>a+(u.type=="mcq"?67.5:u.paper==6||u.type=="whole"?90*u.marks:56.25*u.marks),0)/60)*60;
  const m=T.tm=="custom"?+T.cu:+T.tm;return Math.max(1,m||1)*60};
 const stop=()=>{clearInterval(T.iv2);if(T.iv){clearInterval(T.iv);T.iv=null}};
