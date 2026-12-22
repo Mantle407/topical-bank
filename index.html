@@ -539,7 +539,8 @@ const SUBJ={
 "0580":{n:"Mathematics",p:{"2":["Paper 2 · Extended (no calculator)",W5,"10"],"4":["Paper 4 · Extended (calculator)",W5,"10"]}},
 "0478":{n:"Computer Science",p:{"1":["Paper 1 · Computer systems",W5,"10"],"2":["Paper 2 · Algorithms & programming",W5,"10"]}},
 "0450":{n:"Business",p:{"1":["Paper 1 · Short answer & data response",W5,"10"],"2":["Paper 2 · Case study",W5,"10"]}},
-"0455":{n:"Economics",p:{"1":["Paper 1 · Multiple choice",["10","20","30"],"30","30"],"2":["Paper 2 · Structured",W5,"10"]}}};
+"0455":{n:"Economics",p:{"1":["Paper 1 · Multiple choice",["10","20","30"],"30","30"],"2":["Paper 2 · Structured",W5,"10"]}},
+"9701":{n:"Chemistry (AS)",st:"AS/A-Level",p:{"1":["Paper 1 · Multiple choice",MC,"40","40"],"2":["Paper 2 · AS structured",W5,"10"]}}};
 const A=document.getElementById("app");
 const ld=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}};
 const sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
@@ -588,7 +589,7 @@ const cover=(L,n)=>{if(!(n<L.length))return order(L,n);
  for(const u of S){if(used.size>=n)break;used.add(u)}
  return S.filter(u=>used.has(u))};
 const build=()=>[...T.papers].sort().flatMap(p=>cover(avail(p),+T.cnt[p]));
-const secs=L=>{if(T.tm=="none")return 0;if(T.tm=="auto")return Math.ceil(L.reduce((a,u)=>a+(u.type=="mcq"?67.5:u.paper==6||u.type=="whole"?90*u.marks:56.25*u.marks),0)/60)*60;
+const secs=L=>{if(T.tm=="none")return 0;if(T.tm=="auto")return Math.ceil(L.reduce((a,u)=>a+(pace(u)),0)/60)*60;
  const m=T.tm=="custom"?+T.cu:+T.tm;return Math.max(1,m||1)*60};
 const stop=()=>{clearInterval(T.iv2);if(T.iv){clearInterval(T.iv);T.iv=null}};
 
@@ -619,7 +620,7 @@ async function openSet(x){let d;try{d=JSON.parse(unb64(String(x).trim().split("#
  if(!L.length||!confirm("Start this shared set of "+L.length+" questions?"+(L.length<d.i.length?" ("+(d.i.length-L.length)+" are no longer in the bank.)":"")))return;
  T.tm=String(d.tm||"none");T.cu=String(d.cu||"30");T.kind="Shared";T.topics=new Set(L.flatMap(u=>u.tags));T.papers=new Set(L.map(u=>String(u.paper)));start(L)}
 /* time per question */
-const pace=u=>u.type=="mcq"?67.5:u.paper==6||u.type=="whole"?90*u.marks:56.25*u.marks;
+const pace=u=>u.subject=="9701"?(u.type=="mcq"?112.5:75*u.marks):u.type=="mcq"?67.5:u.paper==6||u.type=="whole"?90*u.marks:56.25*u.marks;
 const curQ=()=>{const Q=[...A.querySelectorAll(".tm-q")];if(!Q.length)return null;const seen=q=>{const b=q.getBoundingClientRect();return Math.max(0,Math.min(b.bottom,innerHeight)-Math.max(b.top,0))};
  if(Q[T.cur]&&seen(Q[T.cur])>80)return Q[T.cur];return Q.reduce((a,q)=>seen(q)>seen(a)?q:a)};
 const mmss=s=>Math.floor(s/60)+":"+String(Math.round(s)%60).padStart(2,"0");
@@ -636,11 +637,11 @@ document.addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey||e.altKey||e.tar
  else if(k=="f"){T.cur=i;q.querySelector("[data-flag]").click()}
  else if(k.startsWith("arrow")){const n=Q[i+(k=="arrowright"||k=="arrowdown"?1:-1)];e.preventDefault();if(n){T.cur=Q.indexOf(n);n.scrollIntoView({block:"start"});scrollBy(0,-70)}}});
 
-function setup(fresh){stop();T.active=false;if(!signed()){window.home();return}const y=scrollY,r=mount(!fresh),b=T.bank,cf=T.code?SUBJ[T.code].p:{};
+function setup(fresh){stop();T.active=false;if(!signed()){window.home();return}const y=scrollY,r=mount(!fresh),b=T.bank,cf=T.code?SUBJ[T.code].p:{},stg=T.code?SUBJ[T.code].st||"IGCSE":T.stage||"IGCSE";
  const grp=c=>c.split(".")[0];
  let h=`<div class="tm-top" style="display:flex;justify-content:space-between;align-items:center"><button class="ghost" id="tm-back">← Back</button><button class="ghost" id="tm-hist">🕘 History</button></div><h2>Topical Maker</h2><p class="sub">Practise past-paper questions by topic, with the mark scheme. Cropped from real papers, 2020 onwards.</p>
- <div class="tm-duo tm-duo1"><section class="tm-s"><div class="tm-sh"><span class="tm-n">1</span>Stage</div><div class="tm-chips">${STAGES.map(([n,on])=>`<button class="tm-chip" aria-pressed="${on}" ${on?"":"disabled"}>${n}${on?"":"<small>soon</small>"}</button>`).join("")}</div></section>
- <section class="tm-s"><div class="tm-sh"><span class="tm-n">2</span>Subject</div><div class="tm-chips">${Object.entries(SUBJ).map(([c,o])=>`<button class="tm-chip" aria-pressed="${T.code==c}" data-s="${c}">${o.n}</button>`).join("")}</div>
+ <div class="tm-duo tm-duo1"><section class="tm-s"><div class="tm-sh"><span class="tm-n">1</span>Stage</div><div class="tm-chips">${STAGES.map(([n,on])=>`<button class="tm-chip" data-stg="${n}" aria-pressed="${n==stg}" ${on?"":"disabled"}>${n}${on?"":"<small>soon</small>"}</button>`).join("")}</div></section>
+ <section class="tm-s"><div class="tm-sh"><span class="tm-n">2</span>Subject</div><div class="tm-chips">${Object.entries(SUBJ).filter(([c,o])=>(o.st||"IGCSE")==stg).map(([c,o])=>`<button class="tm-chip" aria-pressed="${T.code==c}" data-s="${c}">${o.n}</button>`).join("")}</div>
  ${T.err?`<div class="tm-note">${esc(T.err)}</div>`:""}${T.loading?`<p class="sub">Loading…</p>`:""}</section></div>`;
  if(b){const P=Object.keys(cf),n=total();
   h+=`<section class="tm-s"><div class="tm-sh"><span class="tm-n">3</span>Papers</div><div class="tm-chips">${P.map(p=>`<button class="tm-chip" aria-pressed="${T.papers.has(p)}" data-p="${p}">${cf[p][0]}<small>${b.units.filter(u=>String(u.paper)==p).length}</small></button>`).join("")}</div></section>`;
@@ -662,6 +663,7 @@ function setup(fresh){stop();T.active=false;if(!signed()){window.home();return}c
  r.onclick=e=>{const t=e.target.closest("button,input");if(!t)return;const d=t.dataset;
   if(t.id=="tm-back"){home();return}
   if(t.id=="tm-hist"){showHist();return}
+  if(d.stg){T.stage=d.stg;T.code="";T.bank=null;T.err="";setup();return}
   if(d.s){loadBank(d.s);return}
   if(d.rv){startRevision(d.rv);return}
   if(d.wk){startRevision("",d.wk);return}
@@ -703,8 +705,8 @@ function initCv(cv){const key=cv.dataset.id+"|"+cv.dataset.k,st=getS(key);let cu
  new ResizeObserver(rd).observe(cv)}
 
 /* calculator: allowed subjects; maths only when every question is Paper 4 */
-const STAGES=[["IGCSE",true],["O-Level",false],["AS/A-Level",false],["GCSE",false]];
-const CALC=["0450","0455","0625","0610","0620","0580"];
+const STAGES=[["IGCSE",true],["O-Level",false],["AS/A-Level",true],["GCSE",false]];
+const CALC=["0450","0455","0625","0610","0620","0580","9701"];
 function calcEval(src,ans){const t=src.match(/\d*\.?\d+(E−?\d+)?\.?|asin|acos|atan|sin|cos|tan|log|ln|Ans|\S/g)||[];let i=0;
  const F={sin:x=>Math.sin(x*Math.PI/180),cos:x=>Math.cos(x*Math.PI/180),tan:x=>Math.tan(x*Math.PI/180),asin:x=>Math.asin(x)*180/Math.PI,acos:x=>Math.acos(x)*180/Math.PI,atan:x=>Math.atan(x)*180/Math.PI,log:Math.log10,ln:Math.log,"√":Math.sqrt};
  const starts=x=>x!==undefined&&(/^[\d.(π√]/.test(x)||x=="Ans"||x in F);
@@ -926,7 +928,7 @@ async function printPdf(L){if(L.length>BIG&&!confirm("A PDF of "+L.length+" ques
   y+=GAP}
  np();const mcq=L.some(u=>u.type=="mcq");
  const hd=document.createElement("div");hd.className="lb";hd.style.cssText="height:auto;font-size:14pt;line-height:8mm";hd.textContent=`${SUBJ[T.code].n} topical questions · ${L.length} questions · ${L.reduce((a,u)=>a+u.marks,0)} marks`;pg.appendChild(hd);y+=9;
- for(let i=0;i<L.length;i++)await place(L[i].q_file,"",lab(L[i]),i+1,L[i].paper==6||L[i].paper==4);
+ for(let i=0;i<L.length;i++)await place(L[i].q_file,"",lab(L[i]),i+1,L[i].paper==6||L[i].paper==4||(L[i].subject=="9701"&&L[i].type!="mcq"));
  np();const h2=document.createElement("div");h2.className="lb";h2.style.cssText="height:auto;font-size:14pt;line-height:8mm";h2.textContent="Mark scheme";pg.appendChild(h2);y+=9;
  if(mcq){const k=document.createElement("div");k.className="key";k.style.cssText="display:grid;grid-template-columns:repeat(5,1fr);gap:2mm;margin-bottom:4mm";
   L.forEach((u,i)=>{if(u.type=="mcq"){const s=document.createElement("span");s.innerHTML=`${i+1}. <b>${esc(u.answer||"?")}</b>`;k.appendChild(s)}});pg.appendChild(k);y+=Math.ceil(L.filter(u=>u.type=="mcq").length/5)*6+4}
