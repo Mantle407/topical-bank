@@ -245,6 +245,16 @@ home();
 <script>
 (()=>{
 const UK="sh-users",SK="sh-session";
+/* in-page replacements for the browser's alert, confirm and prompt boxes */
+const dlg=(msg,o={})=>new Promise(res=>{const d=document.createElement("dialog");
+d.style.cssText="max-width:360px;width:calc(100% - 32px);background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:20px";
+d.innerHTML=`<form method="dialog"><p style="margin:0 0 14px;overflow-wrap:anywhere"></p><input class="tm-in" style="width:100%;box-sizing:border-box;margin-bottom:14px" aria-label="Your answer" hidden><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn alt" value="">Cancel</button><button class="btn" value="ok">OK</button></div></form>`;
+const i=d.querySelector("input"),[no,yes]=d.querySelectorAll("button");d.querySelector("p").textContent=msg;
+if(o.input!==undefined){i.hidden=false;i.value=o.input}if(o.info)no.hidden=true;
+i.onkeydown=e=>{if(e.key=="Enter"){e.preventDefault();yes.click()}};
+d.onclose=()=>{const ok=d.returnValue=="ok";d.remove();res(o.input!==undefined?(ok?i.value:null):ok)};
+document.body.appendChild(d);d.showModal();(o.input!==undefined?i:o.info?yes:no).focus()});
+window.ui={alert:m=>dlg(m,{info:1}),confirm:m=>dlg(m),prompt:(m,v="")=>dlg(m,{input:v})};
 const ld=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}};
 const sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}};
 const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");
@@ -256,6 +266,9 @@ let h=5381;const t=salt+pw;for(let i=0;i<t.length;i++)h=((h<<5)+h+t.charCodeAt(i
 /* ===== PASTE YOUR APPS SCRIPT WEB APP URL between the quotes (ends in /exec) ===== */
 const SYNC_URL="https://script.google.com/macros/s/AKfycbyeeHaqYUFgJpWFysj_1bL0OhPgQidIrvwp_oxtEHh0xgNy_ZJBgPBgwXUrtNSFVW522w/exec";
 const ON=SYNC_URL.startsWith("https://");
+/* ===== PASTE YOUR GOOGLE CLIENT ID between the quotes. Google sign-in stays off while this is empty ===== */
+const GOOGLE_CLIENT_ID="1079646543697-33vdddr4iod3pgl2sfic66got340v34m.apps.googleusercontent.com";
+let gcred="";
 const api=async q=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),30000);
 try{const r=await fetch(SYNC_URL,{method:"POST",body:JSON.stringify(q),signal:c.signal});return await r.json()}finally{clearTimeout(t)}};
 const norm=d=>{d=d||{};const t={},all=d.tm||{};
@@ -265,7 +278,7 @@ const J=d=>JSON.stringify(norm(d));
 /* three-way merge: b = last synced, l = this device, r = the other side */
 const merge=(b,l,r)=>{b=norm(b);l=norm(l);r=norm(r);
 const wt=x=>(x.tm["~w"]||{}).t||0;
-if(wt(l)!==wt(r)){const[n,o]=wt(l)>wt(r)?[l,r]:[r,l],tm={...n.tm};for(const k in o.tm)if(o.tm[k].t>wt(n)&&(!tm[k]||o.tm[k].t>tm[k].t))tm[k]=o.tm[k];return norm({...n,tm})}
+if(wt(l)!==wt(r)){const[n,o]=wt(l)>wt(r)?[l,r]:[r,l],tm={...n.tm};for(const k in o.tm)if((o.tm[k].t>wt(n)||k.startsWith("~lim-"))&&(!tm[k]||o.tm[k].t>tm[k].t))tm[k]=o.tm[k];return norm({...n,tm})}
 const list=k=>[...l[k].filter(x=>!b[k].includes(x)&&!r[k].includes(x)),...r[k].filter(x=>!(b[k].includes(x)&&!l[k].includes(x)))];
 const rc=JSON.stringify(l.recent)!==JSON.stringify(b.recent)?[...l.recent,...r.recent]:[...r.recent,...l.recent];
 let[a,z]=l.streak.last>=r.streak.last?[l.streak,r.streak]:[r.streak,l.streak];
@@ -293,12 +306,20 @@ throw 0}catch(e){bad=true;last=Date.now();mark()}};
 const sync=()=>busy||(busy=run().finally(()=>busy=null));
 const signOut=async()=>{if(ON){if(busy)await busy;await sync();const k=ld(SK,null),u=ld(UK,{})[k];if(u)store(UK,k,{name:u.name})}
 try{localStorage.removeItem(SK)}catch(e){}render()};
+/* delete account: nothing is removed here unless the server confirms it deleted the account */
+window.deleteAccount=async()=>{const k=ld(SK,null),u=ld(UK,{})[k];if(!u)return;
+const typed=await ui.prompt("This permanently deletes your account and everything saved in it. Type your username to confirm:");
+if(typed===null)return;if(typed!==u.name)return ui.alert("That doesn't match your username. Nothing was deleted.");
+try{if(ON){if(busy)await busy;const r=await api({action:"delete",user:k,token:u.token});if(!r.deleted)return ui.alert("Couldn't delete your account. Nothing was deleted.")}
+["sh-users","sh-data","sh-tm","sh-base"].forEach(n=>store(n,k));localStorage.removeItem(SK);render();ui.alert("Your account has been deleted.")}
+catch(e){ui.alert("Couldn't reach the server, so we can't confirm the account was deleted. Try signing in to check.")}};
 let mode="in",opener=null;
 const acct=document.createElement("span");acct.id="acct";
 document.getElementById("theme").before(acct);
 const ov=document.createElement("div");ov.className="au-ov";ov.hidden=true;
 ov.innerHTML=`<div class="au" role="dialog" aria-modal="true" aria-labelledby="au-t"><div class="tabs" role="tablist"><button type="button" class="tab" role="tab" data-m="in">Sign in</button><button type="button" class="tab" role="tab" data-m="up">Create account</button></div><h2 id="au-t"></h2><p id="au-s"></p>
-<form id="au-f" novalidate><label for="au-u">Username</label><input id="au-u" type="text" maxlength="10" autocomplete="username" autocapitalize="off" spellcheck="false"><div class="hint" id="au-uh">Up to 10 characters, no spaces.</div>
+<form id="au-f" novalidate><div id="au-g" style="margin-bottom:8px"></div><div class="hint" id="au-gm"></div>
+<label for="au-u">Username</label><input id="au-u" type="text" maxlength="10" autocomplete="username" autocapitalize="off" spellcheck="false"><div class="hint" id="au-uh">Up to 10 characters, no spaces.</div>
 <label for="au-p">Password</label><input id="au-p" type="password" autocomplete="current-password"><div class="hint" id="au-ph">At least 8 characters.</div>
 <div id="au-cw"><label for="au-c">Confirm password</label><input id="au-c" type="password" autocomplete="new-password"></div>
 <label class="show"><input type="checkbox" id="au-sh"> Show password</label>
@@ -308,7 +329,17 @@ document.body.appendChild(ov);
 const g=id=>ov.querySelector("#"+id);
 const U=g("au-u"),Pw=g("au-p"),Cf=g("au-c"),E=g("au-e");
 const err=m=>{E.textContent=m||"";E.hidden=!m};
-const setMode=m=>{mode=m;err("");
+const gmailOf=t=>{try{return JSON.parse(atob(t.split(".")[1].replace(/-/g,"+").replace(/_/g,"/"))).email.toLowerCase()}catch(e){return""}};
+const GERR={google:"Press the Google button to choose your Gmail again.",gmail:"Only @gmail.com addresses are accepted.",used:"That Gmail already has an account. Sign in instead.",cooldown:"That Gmail's account was just deleted. Try again in 24 hours.",nouser:"No account uses that Gmail yet. Choose Create account."};
+const onGoogle=async res=>{err("");const mail=gmailOf(res.credential);if(!mail.endsWith("@gmail.com"))return err(GERR.gmail);
+if(mode=="up"){gcred=res.credential;g("au-gm").textContent="Gmail: "+mail+". Now pick a username and password.";return}
+try{const r=await api({action:"glogin",google:res.credential});if(!r.token)return err(GERR[r.error]||"The server had a problem. Try again.");
+store(UK,r.user,{name:r.user,token:r.token});if(!sv(SK,r.user))return err("Couldn't sign you in on this browser.");
+if(busy)await busy;await sync();hide();render();mark()}catch(e){err("Can't reach the server. Check your internet and try again.")}};
+const drawGoogle=()=>{if(!GOOGLE_CLIENT_ID||!window.google?.accounts)return;google.accounts.id.initialize({client_id:GOOGLE_CLIENT_ID,callback:onGoogle});
+g("au-g").textContent="";google.accounts.id.renderButton(g("au-g"),{theme:"outline",size:"large",width:260,text:mode=="up"?"signup_with":"signin_with"})};
+if(GOOGLE_CLIENT_ID){const j=document.createElement("script");j.src="https://accounts.google.com/gsi/client";j.async=true;j.onload=drawGoogle;document.head.appendChild(j)}
+const setMode=m=>{mode=m;err("");gcred="";g("au-gm").textContent="";drawGoogle();
 ov.querySelectorAll("[data-m]").forEach(b=>b.setAttribute("aria-selected",b.dataset.m==m));
 g("au-t").textContent=m=="in"?"Welcome back":"Create your account";
 g("au-s").textContent=m=="in"?"Sign in with your username and password.":"Pick a username and password to get started.";
@@ -324,10 +355,10 @@ document.addEventListener("keydown",e=>{if(e.key=="Escape"&&!ov.hidden)hide()});
 g("au-sh").onchange=e=>{Pw.type=Cf.type=e.target.checked?"text":"password"};
 const render=()=>{const k=ld(SK,null),u=ld(UK,{})[k];acct.textContent="";
 if(k&&u){const w=document.createElement("span");w.className="who";w.textContent=u.name;w.title="Signed in as "+u.name;
-const o=document.createElement("button");o.className="ghost";o.textContent="Sign out";o.onclick=()=>{if(window.tmActive&&window.tmActive()&&!confirm("You're in a practice session. Signing out will end it. Sign out?"))return;o.disabled=true;signOut()};acct.append(w,o)}
+const o=document.createElement("button");o.className="ghost";o.textContent="Sign out";o.onclick=async()=>{if(window.tmActive&&window.tmActive()&&!await ui.confirm("You're in a practice session. Signing out will end it. Sign out?"))return;o.disabled=true;signOut()};acct.append(w,o)}
 else{const b=document.createElement("button");b.className="ghost";b.textContent="Sign in";b.onclick=()=>show("in");acct.append(b)}document.dispatchEvent(new Event("sh-auth"))};
 g("au-f").onsubmit=async e=>{e.preventDefault();err("");
-const name=U.value.trim(),pw=Pw.value,key=name.toLowerCase(),users=ld(UK,{});
+const name=U.value.trim(),pw=Pw.value,key=name,users=ld(UK,{});
 if(ON){
 if(!name)return err("Enter a username.");
 if(name.length>10||/\s/.test(name))return err("Username: up to 10 characters, no spaces.");
@@ -335,16 +366,17 @@ if(mode=="up"&&pw.length<8)return err("Password must be at least 8 characters.")
 if(mode=="up"&&pw!==Cf.value)return err("Passwords don't match.");
 if(!pw)return err("Enter your password.");
 if(!(window.crypto&&crypto.subtle))return err("Open the site over https to sign in.");
+if(mode=="up"&&GOOGLE_CLIENT_ID&&!gcred)return err("First choose your Gmail with the Google button.");
 const go=g("au-go");go.disabled=true;go.textContent="Please wait…";
 try{
 const u=users[key],old=!!(u&&u.hash),mine=old&&u.hash===await hash(pw,u.salt);
 const q={user:key,pass:await hash(pw,"cambridgehub:"+key)};
-let made=mode=="up",r=await api({...q,action:made?"signup":"login"});
+let made=mode=="up",r=await api({...q,action:made?"signup":"login",google:gcred});
 if(r.error==="nouser"&&mine){made=true;r=await api({...q,action:"signup"})}
-if(!r.token)return err({taken:"That username is already taken.",nouser:"Wrong username or password.",wrong:"Wrong username or password.",wait:"Too many tries. Wait 15 minutes."}[r.error]||"The server had a problem. Try again.");
+if(!r.token)return err(GERR[r.error]&&r.error!=="nouser"?GERR[r.error]:{taken:"That username is already taken.",nouser:"Wrong username or password.",wrong:"Wrong username or password.",wait:"Too many tries. Wait 15 minutes."}[r.error]||"The server had a problem. Try again.");
 if(old&&!mine){store("sh-data",key);store("sh-tm",key)}
 if(made||(old&&!mine))store("sh-base",key);
-store(UK,key,{name:u?u.name:name,token:r.token});
+store(UK,key,{name,token:r.token});
 if(!sv(SK,key))return err("Couldn't sign you in on this browser.");
 if(busy)await busy;await sync();hide();render();mark();
 }catch(e){err("Can't reach the server. Check your internet and try again.")}
@@ -404,9 +436,10 @@ if(tab=="notes")body=`<textarea id="sh-nt" maxlength="5000" placeholder="Your pr
 else{const L=lst(D[tab]);body=L.length?L.map(r=>rowH(r,tab)).join(""):`<div class="empty">${EM[tab]}</div>`}
 d.innerHTML=`<div class="hd"><h2>Hi, ${esc(nm)}</h2><span class="pill">${D.streak.n>0?"🔥 "+D.streak.n+" day streak":"Welcome"}</span></div><div class="st"><span>${dn} of ${tot} files done</span><span>${lst(D.saved).length} saved</span></div><div class="bar"><i style="width:${pc}%"></i></div><div class="tabs" role="tablist">${tabs}</div>${body}`;
 if(tab=="notes")d.querySelector("#sh-nt").value=D.notes;
-d.insertAdjacentHTML("beforeend",`<div style="text-align:right;margin-top:12px"><button type="button" class="ghost" id="sh-wipe">Clear my data</button></div>`);
-d.querySelector("#sh-wipe").onclick=()=>{const k=user();if(!k||!confirm("Clear all your data? Saved and done files, recent files, notes, streak, practice results, history and flags will be erased. Your account stays. This can't be undone."))return;
-const a=ld("sh-tm",{});a[k]={"~w":{t:Date.now()}};sv("sh-tm",a);put({saved:[],done:[],recent:[],notes:"",streak:{last:"",n:0}});tab="saved";dash();paint()}};
+d.insertAdjacentHTML("beforeend",`<div style="text-align:right;margin-top:12px"><button type="button" class="ghost" id="sh-wipe">Clear my data</button> <button type="button" class="ghost" id="sh-del">Delete account</button></div>`);
+d.querySelector("#sh-del").onclick=()=>window.deleteAccount();
+d.querySelector("#sh-wipe").onclick=async()=>{const k=user();if(!k||!await ui.confirm("Clear all your data? Saved and done files, recent files, notes, streak, practice results, history and flags will be erased. Your account stays. This can't be undone."))return;
+const a=ld("sh-tm",{});const keep=Object.entries(a[k]||{}).filter(([i])=>i.startsWith("~lim-"));a[k]={...Object.fromEntries(keep),"~w":{t:Date.now()}};sv("sh-tm",a);put({saved:[],done:[],recent:[],notes:"",streak:{last:"",n:0}});tab="saved";dash();paint()}};
 const paint=()=>{const D=me();if(!D)return;app.querySelectorAll(".sh-x").forEach(b=>{const sv_=b.dataset.a=="save",on=(sv_?D.saved:D.done).includes(b.dataset.id);
 b.classList.toggle("alt",!on);b.setAttribute("aria-pressed",on);const tx=sv_?(on?"★ Saved":"☆ Save"):(on?"✓ Done":"Mark done");if(b.textContent!==tx)b.textContent=tx})};
 const toggle=(a,id)=>{const D=me();if(!D)return;const l=a=="save"?D.saved:D.done,i=l.indexOf(id);if(i>-1)l.splice(i,1);else l.unshift(id);put(D);paint();dash()};
@@ -553,6 +586,33 @@ const done=u=>{const p=prog()[u.id];if(!p||p.x)return false;if(u.type=="mcq")ret
 /* history lives inside the same synced per-account data, under keys starting "~h" */
 const hist=()=>{const p=prog();return Object.keys(p).filter(k=>k.startsWith("~h")&&!p[k].x).map(k=>({...p[k],key:k})).sort((a,b)=>b.d-a.d)};
 const banks={};
+/* daily tokens for PDFs and practice; unused ones carry over. The exempt name is case-sensitive */
+const UNLIMITED=["Mantle407"];
+const DAILY={pdf:40,set:50};
+/* multiple choice costs 1; written (structured, practical): 1-4 marks cost 2, 5-8 cost 3, above 8 cost 4 */
+const cost=u=>u.type=="mcq"?1:u.marks<=4?2:u.marks<=8?3:4;
+const costAll=L=>L.reduce((a,u)=>a+cost(u),0);
+const today=()=>new Date().toLocaleDateString("en-CA");
+const limited=()=>!UNLIMITED.includes((ld("sh-users",{})[who()]||{}).name);
+const resetIn=()=>{const n=new Date(),m=Math.max(1,Math.ceil((new Date(n.getFullYear(),n.getMonth(),n.getDate()+1)-n)/60000));return m<60?m+"m":Math.floor(m/60)+"h "+m%60+"m"};
+/* a balance is what was left on its last day, plus the daily amount for each day since */
+const balance=(x,k)=>(x.bal??DAILY[k])+Math.max(0,Math.round((Date.parse(today())-Date.parse(x.day))/864e5))*DAILY[k];
+const accountLeft=k=>{let x=prog()["~lim-"+k];
+if(!x){x={day:today(),bal:DAILY[k],t:1};if(who()!=="guest")setp("~lim-"+k,x)} /* t:1 so a synced record always wins */
+return balance(x,k)};
+/* this browser has its own balance shared by every account on it, so new usernames don't get fresh tokens */
+const deviceLeft=k=>{const d=ld("sh-device",{});
+if(!d[k]){if(who()==="guest")return DAILY[k];d[k]={day:today(),bal:accountLeft(k)};sv("sh-device",d)}
+return balance(d[k],k)};
+const tokensLeft=k=>Math.min(accountLeft(k),deviceLeft(k));
+const tokenCard=(k,name)=>{const free=!limited(),n=free?"∞":tokensLeft(k),pc=free?100:Math.min(100,100*n/DAILY[k]);
+return `<div class="tk"><span>${name}</span><b>${n}</b><small>${free?"unlimited":"tokens left"}</small><i><u style="width:${pc}%"></u></i>${free?"":`<small>+${DAILY[k]} in ${resetIn()}</small>`}</div>`};
+const quota=()=>`<div class="tk-row">${tokenCard("set","Practice")}${tokenCard("pdf","PDF")}</div>${limited()?`<p class="sub tk-cost">Per question: multiple choice 1, written 2 to 4</p>`:""}`;
+const showQuota=()=>{const e=document.getElementById("tm-quota");if(e)e.innerHTML=quota()};
+setInterval(showQuota,15000);
+const over=(k,L)=>{const n=costAll(L);if(!limited()||n<=tokensLeft(k))return false;ui.alert(`This ${k=="pdf"?"PDF":"practice session"} needs ${n} tokens and you have ${tokensLeft(k)}. Choose fewer questions, or wait: ${DAILY[k]} more arrive in ${resetIn()}.`);return true};
+const spend=(k,n)=>{if(!limited())return;const acc=Math.max(0,accountLeft(k)-n),dev=Math.max(0,deviceLeft(k)-n),d=ld("sh-device",{});
+d[k]={day:today(),bal:dev};sv("sh-device",d);setp("~lim-"+k,{day:today(),bal:acc,t:Date.now()});showQuota()};
 /* revision: flags are stored beside results under "*"+id, so they sync with the account */
 const flagged=u=>{const p=prog()["*"+u.id];return !!p&&!p.x};
 const flagBtn=u=>`<button class="ghost sm" data-flag aria-pressed="${flagged(u)}">${flagged(u)?"★ Flagged":"☆ Flag"}</button>`;
@@ -568,10 +628,10 @@ const url=f=>TM_BASE+"bank_"+T.code+"/"+f;
 const mount=keep=>{A.innerHTML="";const d=document.createElement("div");d.className="tm";A.appendChild(d);if(!keep)scrollTo(0,0);return d};
 const lab=u=>`${u.season} ${u.year} · Paper ${u.paper}${u.variant} · Q${u.qnum}${u.parts&&u.parts.length?" "+u.parts.join(", "):""}`;
 const avail=p=>T.bank?T.bank.units.filter(u=>String(u.paper)==p&&u.tags.some(t=>T.topics.has(t))&&fits(u)&&(!T.unseen||!done(u))):[];
-const fits=u=>(!T.yr||+u.year>=T.yr)&&(!T.ses||u.season==T.ses)&&(!T.hard||u.marks>=4);
-const filtered=()=>!!(T.yr||T.ses||T.hard);
+const fits=u=>!T.off?.has(+u.year)&&(!T.ses||u.season==T.ses)&&(!T.hard||u.marks>=4);
+const filtered=()=>!!(T.off?.size||T.ses||T.hard);
 const chip=(on,attr,label)=>`<button class="tm-chip sm" aria-pressed="${on}" ${attr}>${label}</button>`;
-const filterUI=b=>`<div class="tm-cl">Year</div><div class="tm-chips">${[0,2022,2023,2024].map(y=>chip(T.yr==y,`data-yr="${y}"`,y?y+" onwards":"All years")).join("")}</div>
+const filterUI=b=>`<div class="tm-cl">Year</div><div class="tm-chips">${[...new Set(b.units.map(u=>+u.year))].filter(y=>y>=2020).sort().map(y=>chip(!T.off.has(y),`data-yr="${y}"`,y)).join("")}</div>
  <div class="tm-cl">Session</div><div class="tm-chips">${["",...new Set(b.units.map(u=>u.season))].map(v=>chip(T.ses==v,`data-ses="${esc(v)}"`,v?esc(v)+" only":"All sessions")).join("")}</div>
  <div class="tm-cl">Difficulty</div><div class="tm-chips">${chip(T.hard,"data-hard","Hard ones only (4+ marks)")}</div>`;
 /* topic search */
@@ -593,7 +653,7 @@ const secs=L=>{if(T.tm=="none")return 0;if(T.tm=="auto")return Math.ceil(L.reduc
  const m=T.tm=="custom"?+T.cu:+T.tm;return Math.max(1,m||1)*60};
 const stop=()=>{clearInterval(T.iv2);if(T.iv){clearInterval(T.iv);T.iv=null}};
 
-async function loadBank(c){T.code=c;T.bank=banks[c]||null;T.err="";T.topics=new Set();T.open=new Set();T.yr=0;T.ses="";T.hard=false;T.q="";{const cf=SUBJ[c].p;T.papers=new Set(Object.keys(cf));T.cnt={};Object.keys(cf).forEach(p=>T.cnt[p]=cf[p][2])}
+async function loadBank(c){T.code=c;T.bank=banks[c]||null;T.err="";T.topics=new Set();T.open=new Set();T.off=new Set();T.ses="";T.hard=false;T.q="";{const cf=SUBJ[c].p;T.papers=new Set(Object.keys(cf));T.cnt={};Object.keys(cf).forEach(p=>T.cnt[p]=cf[p][2])}
  if(TM_BASE.includes("YOURNAME")){T.err="Topical Maker is not connected yet. Open Cambridge_Hub.html in Notepad, search for TM_BASE and replace the address with your GitHub Pages address.";return setup()}
  if(!T.bank){T.loading=true;setup();
   try{const r=await fetch(url("bank_"+c+".json"));if(!r.ok)throw 0;const B=await r.json();
@@ -604,23 +664,25 @@ async function loadBank(c){T.code=c;T.bank=banks[c]||null;T.err="";T.topics=new 
   T.loading=false}
  setup()}
 
-function start(L){T.list=L;T.res={};T.ans={};T.str={};T.pads={};T.typed={};T.fin=false;T.warn=false;T.rid=null;T.spent={};T.cur=null;practice()}
+function start(L){if(over("set",L))return;spend("set",costAll(L));T.list=L;T.res={};T.ans={};T.str={};T.pads={};T.typed={};T.fin=false;T.warn=false;T.rid=null;T.spent={};T.cur=null;practice()}
 function startRevision(kind,topic){const M=mine(),P=prog();let L;
  if(topic){const rank=u=>!done(u)?0:wrong(u)?1:2;L=order(M.filter(u=>u.tags.includes(topic)),Infinity).sort((a,b)=>rank(a)-rank(b)).slice(0,10)}
  else{const key=u=>kind=="flag"?"*"+u.id:u.id;L=M.filter(kind=="flag"?flagged:wrong).sort((a,b)=>P[key(a)].t-P[key(b)].t).slice(0,20)}
- if(!L.length)return;L.sort((a,b)=>a.paper-b.paper);
+ if(!L.length)return;
+ if(limited()){let left=tokensLeft("set");const fit=L.filter(u=>cost(u)<=left&&(left-=cost(u),true));if(fit.length)L=fit}
+ L.sort((a,b)=>a.paper-b.paper);
  T.kind=topic?"Weak topic":kind=="flag"?"Flagged":"Mistakes";
  T.topics=new Set(topic?[topic]:L.flatMap(u=>u.tags));T.papers=new Set(L.map(u=>String(u.paper)));start(L)}
 
 /* share a set */
 const b64=s=>btoa(unescape(encodeURIComponent(s))),unb64=s=>decodeURIComponent(escape(atob(s)));
 function share(){const k=b64(JSON.stringify({c:T.code,i:T.list.map(u=>u.id),tm:T.tm,cu:T.cu})),x=location.protocol=="file:"?k:location.origin+location.pathname+"#set="+k;
- const man=()=>prompt("Copy this and send it:",x);navigator.clipboard?navigator.clipboard.writeText(x).then(()=>alert("Copied. Send it to a friend or your class."),man):man()}
-async function openSet(x){let d;try{d=JSON.parse(unb64(String(x).trim().split("#set=").pop()));if(!SUBJ[d.c]||!Array.isArray(d.i))throw 0}catch(e){alert("That set link or code isn't valid. Copy the whole thing and try again.");return}
- if(T.active&&!T.fin){alert("Finish or quit your current session first.");return}
- await loadBank(d.c);if(!T.bank){alert("Couldn't load that subject. Check your connection and try again.");return}
+ const man=()=>ui.prompt("Copy this and send it:",x);navigator.clipboard?navigator.clipboard.writeText(x).then(()=>ui.alert("Copied. Send it to a friend or your class."),man):man()}
+async function openSet(x){let d;try{d=JSON.parse(unb64(String(x).trim().split("#set=").pop()));if(!SUBJ[d.c]||!Array.isArray(d.i))throw 0}catch(e){ui.alert("That set link or code isn't valid. Copy the whole thing and try again.");return}
+ if(T.active&&!T.fin){ui.alert("Finish or quit your current session first.");return}
+ await loadBank(d.c);if(!T.bank){ui.alert("Couldn't load that subject. Check your connection and try again.");return}
  const M=new Map(T.bank.units.map(u=>[u.id,u])),L=d.i.map(i=>M.get(i)).filter(u=>u&&SUBJ[d.c].p[u.paper]);
- if(!L.length||!confirm("Start this shared set of "+L.length+" questions?"+(L.length<d.i.length?" ("+(d.i.length-L.length)+" are no longer in the bank.)":"")))return;
+ if(!L.length||!await ui.confirm("Start this shared set of "+L.length+" questions?"+(L.length<d.i.length?" ("+(d.i.length-L.length)+" are no longer in the bank.)":"")))return;
  T.tm=String(d.tm||"none");T.cu=String(d.cu||"30");T.kind="Shared";T.topics=new Set(L.flatMap(u=>u.tags));T.papers=new Set(L.map(u=>String(u.paper)));start(L)}
 /* time per question */
 const pace=u=>u.subject=="9701"?(u.type=="mcq"?112.5:75*u.marks):u.type=="mcq"?67.5:u.paper==6||u.type=="whole"?90*u.marks:56.25*u.marks;
@@ -634,7 +696,7 @@ const timingUI=()=>{const L=timing();return L.length?`<div class="tm-s"><div cla
 const noteOf=u=>(prog()["!"+u.id]||{}).n||"";
 const ticks=u=>`<div class="tm-tk"><span class="sub">Tick each mark point you got:</span>${Array.from({length:u.marks},(_,i)=>`<label><input type="checkbox" data-tk> ${i+1}</label>`).join("")}</div>`;
 /* keyboard: A-D answer, arrows move, F flag */
-document.addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey||e.altKey||e.target.closest?.("input,textarea,select")||document.querySelector(".au-ov:not([hidden])"))return;
+document.addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey||e.altKey||e.target.closest?.("input,textarea,select")||document.querySelector(".au-ov:not([hidden]),dialog[open]"))return;
  const q=curQ();if(!q)return;const k=e.key.toLowerCase(),Q=[...A.querySelectorAll(".tm-q")],i=Q.indexOf(q);
  if("abcd".includes(k)&&k.length==1){const b=q.querySelector(`[data-l="${k.toUpperCase()}"]`);if(b){T.cur=i;b.click()}}
  else if(k=="f"){T.cur=i;q.querySelector("[data-flag]").click()}
@@ -643,6 +705,7 @@ document.addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey||e.altKey||e.tar
 function setup(fresh){stop();T.active=false;if(!signed()){window.home();return}const y=scrollY,r=mount(!fresh),b=T.bank,cf=T.code?SUBJ[T.code].p:{},stg=T.code?SUBJ[T.code].st||"IGCSE":T.stage||"IGCSE";
  const grp=c=>c.split(".")[0];
  let h=`<div class="tm-top" style="display:flex;justify-content:space-between;align-items:center"><button class="ghost" id="tm-back">← Back</button><button class="ghost" id="tm-hist">🕘 History</button></div><h2>Topical Maker</h2><p class="sub">Practise past-paper questions by topic, with the mark scheme. Cropped from real papers, 2020 onwards.</p>
+ <div id="tm-quota">${quota()}</div>
  <div class="tm-duo tm-duo1"><section class="tm-s"><div class="tm-sh"><span class="tm-n">1</span>Stage</div><div class="tm-chips">${STAGES.map(([n,on])=>`<button class="tm-chip" data-stg="${n}" aria-pressed="${n==stg}" ${on?"":"disabled"}>${n}${on?"":"<small>soon</small>"}</button>`).join("")}</div></section>
  <section class="tm-s"><div class="tm-sh"><span class="tm-n">2</span>Subject</div><div class="tm-chips">${Object.entries(SUBJ).filter(([c,o])=>(o.st||"IGCSE")==stg).map(([c,o])=>`<button class="tm-chip" aria-pressed="${T.code==c}" data-s="${c}">${o.n}</button>`).join("")}</div>
  ${T.err?`<div class="tm-note">${esc(T.err)}</div>`:""}${T.loading?`<p class="sub">Loading…</p>`:""}</section></div>`;
@@ -663,14 +726,14 @@ function setup(fresh){stop();T.active=false;if(!signed()){window.home();return}c
   <div class="tm-warn"><b>Before you start:</b> once you press Practise, the session can't be paused. ${T.tm=="none"?"":"The timer keeps running, and "}you can only finish when every question is answered (multiple choice) or marked and saved (written)${T.tm=="none"?"":", or when time runs out"}. Quitting early gives no score.</div>
   <div class="tm-bar tm-act2"><span><b>${n}</b> question${n==1?"":"s"}<small>${n?(T.tm=="none"?"no time limit":T.tm=="auto"?"exam-pace timer":(T.tm=="custom"?T.cu:T.tm)+" min timer"):"choose topics above"}</small></span><span><button class="btn alt" id="tm-pdf" ${n?"":"disabled"}>PDF</button> <button class="btn" id="tm-go" ${n?"":"disabled"}>Practise</button></span></div>`}
  r.innerHTML=h;if(!fresh)scrollTo({top:y,left:0,behavior:"instant"});
- r.onclick=e=>{const t=e.target.closest("button,input");if(!t)return;const d=t.dataset;
+ r.onclick=async e=>{const t=e.target.closest("button,input");if(!t)return;const d=t.dataset;
   if(t.id=="tm-back"){home();return}
   if(t.id=="tm-hist"){showHist();return}
   if(d.stg){T.stage=d.stg;T.code="";T.bank=null;T.err="";setup();return}
   if(d.s){loadBank(d.s);return}
   if(d.rv){startRevision(d.rv);return}
   if(d.wk){startRevision("",d.wk);return}
-  if(d.yr!==undefined){T.yr=+d.yr;setup();return}
+  if(d.yr!==undefined){const y=+d.yr;T.off.has(y)?T.off.delete(y):T.off.add(y);setup();return}
   if(d.ses!==undefined){T.ses=d.ses;setup();return}
   if(d.hard!==undefined){T.hard=!T.hard;setup();return}
   if(t.id=="tm-open"){openSet(document.getElementById("tm-code").value);return}
@@ -684,7 +747,7 @@ function setup(fresh){stop();T.active=false;if(!signed()){window.home();return}c
   if(d.tm){T.tm=d.tm;setup();return}
   if(d.o=="sh"){T.shuffle=!T.shuffle;setup();return}
   if(d.o=="un"){T.unseen=!T.unseen;setup();return}
-  if(t.id=="tm-go"){if(total()>BIG&&!confirm(total()+" questions is a very big session. It may be slow to load, especially on a phone. Start anyway?"))return;T.kind="";start(build())}
+  if(t.id=="tm-go"){if(total()>BIG&&!await ui.confirm(total()+" questions is a very big session. It may be slow to load, especially on a phone. Start anyway?"))return;T.kind="";start(build())}
   if(t.id=="tm-pdf"){printPdf(build())}};
  r.oninput=e=>{if(e.target.id=="tm-q"){T.q=e.target.value;document.getElementById("tm-hits").innerHTML=hits();document.getElementById("tm-accs").hidden=!!T.q.trim()}
   if(e.target.id=="tm-cu"){T.cu=e.target.value;const sm=r.querySelector(".tm-act2 small");if(sm&&T.tm=="custom")sm.textContent=(T.cu||"?")+" min timer"}}}
@@ -789,12 +852,12 @@ function practice(){stop();T.active=true;T.start=Date.now();T.warn=false;T.rid=n
   if(D.nt!==undefined){const u=T.list[+q.dataset.i];setp("!"+u.id,{n:e.target.value,t:Date.now()});q.querySelector("[data-note]").textContent="📝 "+(e.target.value?"My note ✓":"Add note")}
   if(D.tk!==undefined)q.querySelector(".tm-self input").value=q.querySelectorAll("[data-tk]:checked").length;
   if(e.target.dataset.ty!==undefined){const u=T.list[+e.target.closest(".tm-q").dataset.i];T.typed[u.id]=e.target.value}};
- r.onclick=e=>{const t=e.target.closest("button");if(!t)return;const d=t.dataset;
+ r.onclick=async e=>{const t=e.target.closest("button");if(!t)return;const d=t.dataset;
   if(t.id=="tm-ret"){stop();setup(true);return}
   if(t.id=="tm-share"){share();return}
   if(t.id=="tm-pdf2"){printPdf(T.list);return}
-  if(t.id=="tm-quit"){if(!confirm("Quit this session? It won't be marked or added to your history. Written marks you've already saved are kept."))return;stop();T.active=false;setup(true);return}
-  if(t.id=="tm-fin"){if(T.fin)return;const p=pend();if(p.m.length||p.w.length){T.warn=true;showWarn(true);return}if(!confirm("Finish and mark now?"))return;finish(false);return}
+  if(t.id=="tm-quit"){if(!await ui.confirm("Quit this session? It won't be marked or added to your history. Written marks you've already saved are kept.")||T.fin)return;stop();T.active=false;setup(true);return}
+  if(t.id=="tm-fin"){if(T.fin)return;const p=pend();if(p.m.length||p.w.length){T.warn=true;showWarn(true);return}if(!await ui.confirm("Finish and mark now?"))return;finish(false);return}
   if("dr" in d){DR.on=!DR.on;r.classList.toggle("drawing",DR.on);t.setAttribute("aria-pressed",DR.on);t.textContent="✍ Draw: "+(DR.on?"On":"Off");return}
   if(d.tool){DR.tool=d.tool;r.querySelectorAll("[data-tool]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.tool==DR.tool));return}
   if(d.col){DR.col=d.col;DR.tool="pen";r.querySelectorAll("[data-col]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.col==DR.col));r.querySelectorAll("[data-tool]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.tool=="pen"));return}
@@ -867,8 +930,8 @@ async function savePdf(P){
    obj(id+1,`<</Length ${draw.length}>>`,draw);
    obj(id+2,`<</Type/XObject/Subtype/Image/Width ${W}/Height ${H}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${b.size}>>`,b)});
   const start=len,N=off.length;add(`xref\n0 ${N}\n0000000000 65535 f \n`+off.slice(1).map(o=>String(o).padStart(10,"0")+" 00000 n \n").join("")+`trailer\n<</Size ${N}/Root 1 0 R>>\nstartxref\n${start}\n%%EOF`);
-  pdfReady(new Blob(out,{type:"application/pdf"}),SUBJ[T.code].n.replace(/ /g,"-")+"-questions.pdf")}
- catch(e){alert("Couldn't make the PDF on this device. Try fewer questions.")}}
+  spend("pdf",T.pdfN);pdfReady(new Blob(out,{type:"application/pdf"}),SUBJ[T.code].n.replace(/ /g,"-")+"-questions.pdf")}
+ catch(e){ui.alert("Couldn't make the PDF on this device. Try fewer questions.")}}
 /* a fresh tap to save or share: browsers block downloads started long after the first tap */
 function pdfReady(blob,name){document.getElementById("tm-ready")?.remove();const u=URL.createObjectURL(blob),d=document.createElement("div");d.id="tm-ready";
  d.style.cssText=OV;
@@ -877,8 +940,8 @@ function pdfReady(blob,name){document.getElementById("tm-ready")?.remove();const
  if(!can)d.querySelector("[data-s]").textContent="Open / print";
  d.onclick=e=>{if(e.target.dataset.s!==undefined){if(can)navigator.share({files:[f]}).catch(()=>{});else window.open(u)}if(e.target.dataset.x!==undefined){d.remove();URL.revokeObjectURL(u)}};
  document.body.appendChild(d)}
-async function printPdf(L){try{await makePdf(L)}catch(e){alert("Couldn't make the PDF. Please try again.")}finally{document.getElementById("tm-busy")?.remove()}}
-async function makePdf(L){if(L.length>BIG&&!confirm("A PDF of "+L.length+" questions can take a long time and may freeze your browser, especially on a phone. Make it anyway?"))return;const P=document.getElementById("tm-print");P.innerHTML="";
+async function printPdf(L){if(over("pdf",L))return;T.pdfN=costAll(L);try{await makePdf(L)}catch(e){ui.alert("Couldn't make the PDF. Please try again.")}finally{document.getElementById("tm-busy")?.remove()}}
+async function makePdf(L){if(L.length>BIG&&!await ui.confirm("A PDF of "+L.length+" questions can take a long time and may freeze your browser, especially on a phone. Make it anyway?"))return;const P=document.getElementById("tm-print");P.innerHTML="";
  /* CAP = usable page height in mm; fits both A4 and US Letter */
  const CAP=250,WMM=188,HEAD=5,GAP=5;let pg=null,y=0,miss=0;
  const np=()=>{pg=document.createElement("section");pg.className="pg";P.appendChild(pg);y=0};
@@ -938,7 +1001,7 @@ async function makePdf(L){if(L.length>BIG&&!confirm("A PDF of "+L.length+" quest
  if(mcq){const k=document.createElement("div");k.className="key";k.style.cssText="display:grid;grid-template-columns:repeat(5,1fr);gap:2mm;margin-bottom:4mm";
   L.forEach((u,i)=>{if(u.type=="mcq"){const s=document.createElement("span");s.innerHTML=`${i+1}. <b>${esc(u.answer||"?")}</b>`;k.appendChild(s)}});pg.appendChild(k);y+=Math.ceil(L.filter(u=>u.type=="mcq").length/5)*6+4}
  for(let i=0;i<L.length;i++){const u=L[i];if(u.type=="mcq")continue;busyMsg(`Loading mark scheme ${i+1} of ${L.length}…`);if(u.ms_file)await place(u.ms_file,(i+1)+".",lab(u));else{if(y+14>CAP)np();label((i+1)+". "+lab(u)+"  [no mark scheme matched]")}}
- if(miss&&!confirm(miss+" image(s) could not be loaded (they are marked in the PDF). Make the PDF anyway?")){P.innerHTML="";return}
+ if(miss&&!await ui.confirm(miss+" image(s) could not be loaded (they are marked in the PDF). Make the PDF anyway?")){P.innerHTML="";return}
  await savePdf(P);P.innerHTML=""}
 
 /* ---- put an entry card on the Hub home screen ---- */
@@ -954,7 +1017,7 @@ document.addEventListener("sh-auth",()=>{stop();T.active=false;document.getEleme
 card();if(location.hash=="#topical"&&signed())setup(true);
 let pending="";
 const fromLink=()=>{if(location.hash.startsWith("#set=")){pending=location.hash;history.replaceState(null,"",location.pathname+location.search)}
- if(!pending)return;if(!signed()){alert("Sign in to open this shared set.");return}const x=pending;pending="";openSet(x)};
+ if(!pending)return;if(!signed()){ui.alert("Sign in to open this shared set.");return}const x=pending;pending="";openSet(x)};
 addEventListener("hashchange",fromLink);document.addEventListener("sh-auth",()=>{if(pending&&signed())fromLink()});fromLink();
 })();
 </script>
@@ -1072,6 +1135,11 @@ header.top{flex-wrap:nowrap;gap:8px}
 header.top .logo{flex:1 1 auto;min-width:0;text-align:left;white-space:nowrap}
 header.top .ghost{flex:none;white-space:nowrap}
 @media (max-width:480px){header.top .logo{font-size:21px}header.top .ghost{padding:6px 11px;font-size:13px}}
+.tk-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0 6px}
+.tk{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px;padding:12px 14px;background:var(--surface);border:1px solid var(--line);border-radius:14px;color:var(--ink)}
+.tk>span{width:100%;font-weight:700}.tk>b{font-size:30px;line-height:1.3}.tk small{opacity:.7}
+.tk i{width:100%;height:6px;margin:4px 0 6px;border-radius:3px;background:var(--line);overflow:hidden}.tk u{display:block;height:100%;background:currentColor;text-decoration:none}
+.tk-cost{margin:0 0 12px}
 </style>
 
 
