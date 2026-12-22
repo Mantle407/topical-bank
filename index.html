@@ -596,7 +596,10 @@ const stop=()=>{clearInterval(T.iv2);if(T.iv){clearInterval(T.iv);T.iv=null}};
 async function loadBank(c){T.code=c;T.bank=banks[c]||null;T.err="";T.topics=new Set();T.open=new Set();T.yr=0;T.ses="";T.hard=false;T.q="";{const cf=SUBJ[c].p;T.papers=new Set(Object.keys(cf));T.cnt={};Object.keys(cf).forEach(p=>T.cnt[p]=cf[p][2])}
  if(TM_BASE.includes("YOURNAME")){T.err="Topical Maker is not connected yet. Open Cambridge_Hub.html in Notepad, search for TM_BASE and replace the address with your GitHub Pages address.";return setup()}
  if(!T.bank){T.loading=true;setup();
-  try{const r=await fetch(url("bank_"+c+".json"));if(!r.ok)throw 0;banks[c]=T.bank=await r.json()}
+  try{const r=await fetch(url("bank_"+c+".json"));if(!r.ok)throw 0;const B=await r.json();
+   /* keep only a question's main topics: drop tags scoring far below its strongest one */
+   B.units.forEach(u=>{const s=u.tagscore||{},m=Math.max(0,...Object.values(s));if(m)u.tags=u.tags.filter(t=>(s[t]||0)>=.75*m)});
+   banks[c]=T.bank=B}
   catch(e){T.err=SUBJ[c].n+" is not available yet (its question bank has not been uploaded).";T.bank=null}
   T.loading=false}
  setup()}
