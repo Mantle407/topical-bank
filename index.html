@@ -835,15 +835,17 @@ addEventListener("beforeunload",e=>{if(T.active&&!T.fin){e.preventDefault();e.re
 const BIG=100;
 /* phones and tablets: window.print() there captures the visible page, so write the PDF file ourselves */
 const onMobile=()=>/Android|iPhone|iPad|iPod|Mobile|Silk/i.test(navigator.userAgent)||navigator.maxTouchPoints>1&&(/Macintosh/.test(navigator.userAgent)||matchMedia("(pointer:coarse)").matches);
+const OV="position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.55)";
+const BX="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:center;text-align:center;max-width:360px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:20px";
+function busyMsg(t){let d=document.getElementById("tm-busy");if(!d){d=document.createElement("div");d.id="tm-busy";d.style.cssText=OV;d.innerHTML=`<div role="status" style="${BX}"><b></b><span style="width:100%">Please wait, don’t close this page.</span></div>`;document.body.appendChild(d)}d.querySelector("b").textContent=t}
 async function savePdf(P){
  const S=7,W=210*S,H=297*S,M=11*S,CW=188*S,pages=[];let cv,x,y,used;
  const fresh=()=>{cv=document.createElement("canvas");cv.width=W;cv.height=H;x=cv.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,W,H);x.textBaseline="middle";y=M;used=false};
  const flush=async()=>{if(!used)return;const b=await new Promise(r=>cv.toBlob(r,"image/jpeg",.85));if(!b)throw 0;pages.push(b);cv.width=cv.height=0;used=false};
  const room=async h=>{if(y+h>H-M&&used){await flush();fresh()}};
  const text=(t,px,mm,o={})=>{x.font=`${o.w||400} ${mm*S}px Arial,sans-serif`;x.fillStyle=o.c||"#000";x.textAlign=o.a||"left";x.fillText(t,px,y+(o.dy||3)*S,o.max||CW)};
- const note=document.createElement("div");note.className="tm-toast";document.body.appendChild(note);
- try{const G=[...P.querySelectorAll(".pg")];
-  for(let n=0;n<G.length;n++){note.textContent=`Making your PDF… page ${n+1} of ${G.length}`;fresh();
+  try{const G=[...P.querySelectorAll(".pg")];
+  for(let n=0;n<G.length;n++){busyMsg(`Making your PDF… page ${n+1} of ${G.length}`);await new Promise(r=>setTimeout(r));fresh();
    for(const e of G[n].children){
     if(e.classList.contains("qb")){const c=e.querySelector("canvas"),w=(parseFloat(c.style.width)||188)*S,h=c.height*w/c.width;await room(5*S+h);
      const l=e.querySelector(".cap b").textContent;text(l,M,3.9,{w:700,dy:2.5});text(e.querySelector(".cap span").textContent,M+CW,2.8,{a:"right",c:"#666",dy:2.5,max:CW-12*S});
@@ -863,17 +865,17 @@ async function savePdf(P){
    obj(id+2,`<</Type/XObject/Subtype/Image/Width ${W}/Height ${H}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${b.size}>>`,b)});
   const start=len,N=off.length;add(`xref\n0 ${N}\n0000000000 65535 f \n`+off.slice(1).map(o=>String(o).padStart(10,"0")+" 00000 n \n").join("")+`trailer\n<</Size ${N}/Root 1 0 R>>\nstartxref\n${start}\n%%EOF`);
   pdfReady(new Blob(out,{type:"application/pdf"}),SUBJ[T.code].n.replace(/ /g,"-")+"-questions.pdf")}
- catch(e){alert("Couldn't make the PDF on this device. Try fewer questions.")}
- note.remove()}
+ catch(e){alert("Couldn't make the PDF on this device. Try fewer questions.")}}
 /* a fresh tap to save or share: browsers block downloads started long after the first tap */
 function pdfReady(blob,name){document.getElementById("tm-ready")?.remove();const u=URL.createObjectURL(blob),d=document.createElement("div");d.id="tm-ready";
- d.style.cssText="position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:60;display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:center;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:14px";
- d.innerHTML=`<b>Your PDF is ready</b><a class="btn" href="${u}" download="${name}">Download</a><button class="btn alt" data-s>Share / print</button><button class="btn alt" data-x>Close</button>`;
+ d.style.cssText=OV;
+ d.innerHTML=`<div role="dialog" aria-label="Your PDF is ready" style="${BX}"><b style="width:100%">Your PDF is ready</b><a class="btn" href="${u}" download="${name}">Download</a><button class="btn alt" data-s>Share / print</button><button class="btn alt" data-x>Close</button></div>`;
  const f=window.File&&new File([blob],name,{type:blob.type}),can=f&&navigator.canShare&&navigator.canShare({files:[f]});
- if(!can)d.querySelector("[data-s]").remove();
- d.onclick=e=>{if(e.target.dataset.s!==undefined)navigator.share({files:[f]}).catch(()=>{});if(e.target.dataset.x!==undefined){d.remove();URL.revokeObjectURL(u)}};
+ if(!can)d.querySelector("[data-s]").textContent="Open / print";
+ d.onclick=e=>{if(e.target.dataset.s!==undefined){if(can)navigator.share({files:[f]}).catch(()=>{});else window.open(u)}if(e.target.dataset.x!==undefined){d.remove();URL.revokeObjectURL(u)}};
  document.body.appendChild(d)}
-async function printPdf(L){if(L.length>BIG&&!confirm("A PDF of "+L.length+" questions can take a long time and may freeze your browser, especially on a phone. Make it anyway?"))return;const P=document.getElementById("tm-print");P.innerHTML="";
+async function printPdf(L){try{await makePdf(L)}catch(e){alert("Couldn't make the PDF. Please try again.")}finally{document.getElementById("tm-busy")?.remove()}}
+async function makePdf(L){if(L.length>BIG&&!confirm("A PDF of "+L.length+" questions can take a long time and may freeze your browser, especially on a phone. Make it anyway?"))return;const P=document.getElementById("tm-print");P.innerHTML="";
  /* CAP = usable page height in mm; fits both A4 and US Letter */
  const CAP=250,WMM=188,HEAD=5,GAP=5;let pg=null,y=0,miss=0;
  const np=()=>{pg=document.createElement("section");pg.className="pg";P.appendChild(pg);y=0};
@@ -928,16 +930,13 @@ async function printPdf(L){if(L.length>BIG&&!confirm("A PDF of "+L.length+" ques
   y+=GAP}
  np();const mcq=L.some(u=>u.type=="mcq");
  const hd=document.createElement("div");hd.className="lb";hd.style.cssText="height:auto;font-size:14pt;line-height:8mm";hd.textContent=`${SUBJ[T.code].n} topical questions · ${L.length} questions · ${L.reduce((a,u)=>a+u.marks,0)} marks`;pg.appendChild(hd);y+=9;
- for(let i=0;i<L.length;i++)await place(L[i].q_file,"",lab(L[i]),i+1,L[i].paper==6||L[i].paper==4||(L[i].subject=="9701"&&L[i].type!="mcq"));
+ for(let i=0;i<L.length;i++)busyMsg(`Loading question ${i+1} of ${L.length}…`),await place(L[i].q_file,"",lab(L[i]),i+1,L[i].paper==6||L[i].paper==4||(L[i].subject=="9701"&&L[i].type!="mcq"));
  np();const h2=document.createElement("div");h2.className="lb";h2.style.cssText="height:auto;font-size:14pt;line-height:8mm";h2.textContent="Mark scheme";pg.appendChild(h2);y+=9;
  if(mcq){const k=document.createElement("div");k.className="key";k.style.cssText="display:grid;grid-template-columns:repeat(5,1fr);gap:2mm;margin-bottom:4mm";
   L.forEach((u,i)=>{if(u.type=="mcq"){const s=document.createElement("span");s.innerHTML=`${i+1}. <b>${esc(u.answer||"?")}</b>`;k.appendChild(s)}});pg.appendChild(k);y+=Math.ceil(L.filter(u=>u.type=="mcq").length/5)*6+4}
- for(let i=0;i<L.length;i++){const u=L[i];if(u.type=="mcq")continue;if(u.ms_file)await place(u.ms_file,(i+1)+".",lab(u));else{if(y+14>CAP)np();label((i+1)+". "+lab(u)+"  [no mark scheme matched]")}}
- if(miss&&!confirm(miss+" image(s) could not be loaded (they are marked in the PDF). Print anyway?")){P.innerHTML="";return}
- if(onMobile()){await savePdf(P);P.innerHTML="";return}
- document.body.classList.add("tm-printing");
- const done=()=>{document.body.classList.remove("tm-printing");P.innerHTML="";removeEventListener("afterprint",done)};
- addEventListener("afterprint",done);setTimeout(()=>window.print(),150)}
+ for(let i=0;i<L.length;i++){const u=L[i];if(u.type=="mcq")continue;busyMsg(`Loading mark scheme ${i+1} of ${L.length}…`);if(u.ms_file)await place(u.ms_file,(i+1)+".",lab(u));else{if(y+14>CAP)np();label((i+1)+". "+lab(u)+"  [no mark scheme matched]")}}
+ if(miss&&!confirm(miss+" image(s) could not be loaded (they are marked in the PDF). Make the PDF anyway?")){P.innerHTML="";return}
+ await savePdf(P);P.innerHTML=""}
 
 /* ---- put an entry card on the Hub home screen ---- */
 const signed=()=>who()!=="guest";
