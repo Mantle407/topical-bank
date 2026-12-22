@@ -318,7 +318,7 @@ const acct=document.createElement("span");acct.id="acct";
 document.getElementById("theme").before(acct);
 const ov=document.createElement("div");ov.className="au-ov";ov.hidden=true;
 ov.innerHTML=`<div class="au" role="dialog" aria-modal="true" aria-labelledby="au-t"><div class="tabs" role="tablist"><button type="button" class="tab" role="tab" data-m="in">Sign in</button><button type="button" class="tab" role="tab" data-m="up">Create account</button></div><h2 id="au-t"></h2><p id="au-s"></p>
-<form id="au-f" novalidate><div id="au-g" style="margin-bottom:8px"></div><div class="hint" id="au-gm"></div>
+<form id="au-f" novalidate><div id="au-g" style="display:flex;justify-content:center;min-height:44px;color-scheme:light"></div><div id="au-or" style="display:flex;align-items:center;gap:10px;margin:12px 0;opacity:.6;font-size:13px"><hr style="flex:1;border:0;border-top:1px solid currentColor;opacity:.4"><span></span><hr style="flex:1;border:0;border-top:1px solid currentColor;opacity:.4"></div><div class="hint" id="au-gm"></div>
 <label for="au-u">Username</label><input id="au-u" type="text" maxlength="10" autocomplete="username" autocapitalize="off" spellcheck="false"><div class="hint" id="au-uh">Up to 10 characters, no spaces.</div>
 <label for="au-p">Password</label><input id="au-p" type="password" autocomplete="current-password"><div class="hint" id="au-ph">At least 8 characters.</div>
 <div id="au-cw"><label for="au-c">Confirm password</label><input id="au-c" type="password" autocomplete="new-password"></div>
@@ -330,19 +330,19 @@ const g=id=>ov.querySelector("#"+id);
 const U=g("au-u"),Pw=g("au-p"),Cf=g("au-c"),E=g("au-e");
 const err=m=>{E.textContent=m||"";E.hidden=!m};
 const gmailOf=t=>{try{return JSON.parse(atob(t.split(".")[1].replace(/-/g,"+").replace(/_/g,"/"))).email.toLowerCase()}catch(e){return""}};
-const GERR={google:"Press the Google button to choose your Gmail again.",gmail:"Only @gmail.com addresses are accepted.",used:"That Gmail already has an account. Sign in instead.",cooldown:"That Gmail's account was just deleted. Try again in 24 hours.",nouser:"No account uses that Gmail yet. Choose Create account."};
+const GERR={bad:"The server is still running the old script. Redeploy it as a new version.",server:"The server script crashed. Run authorize in Apps Script, allow access, then try again.",google:"Press the Google button to choose your Gmail again.",gmail:"Only @gmail.com addresses are accepted.",used:"That Gmail already has an account. Sign in instead.",cooldown:"That Gmail's account was just deleted. Try again in 24 hours.",nouser:"No account uses that Gmail yet. Choose Create account."};
 const onGoogle=async res=>{err("");const mail=gmailOf(res.credential);if(!mail.endsWith("@gmail.com"))return err(GERR.gmail);
 if(mode=="up"){gcred=res.credential;g("au-gm").textContent="Gmail: "+mail+". Now pick a username and password.";return}
 try{const r=await api({action:"glogin",google:res.credential});if(!r.token)return err(GERR[r.error]||"The server had a problem. Try again.");
 store(UK,r.user,{name:r.user,token:r.token});if(!sv(SK,r.user))return err("Couldn't sign you in on this browser.");
 if(busy)await busy;await sync();hide();render();mark()}catch(e){err("Can't reach the server. Check your internet and try again.")}};
 const drawGoogle=()=>{if(!GOOGLE_CLIENT_ID||!window.google?.accounts)return;google.accounts.id.initialize({client_id:GOOGLE_CLIENT_ID,callback:onGoogle});
-g("au-g").textContent="";google.accounts.id.renderButton(g("au-g"),{theme:"outline",size:"large",width:260,text:mode=="up"?"signup_with":"signin_with"})};
+g("au-g").textContent="";google.accounts.id.renderButton(g("au-g"),{theme:"outline",size:"large",shape:"pill",logo_alignment:"center",width:Math.min(330,innerWidth-80),text:mode=="up"?"signup_with":"signin_with"})};
 if(GOOGLE_CLIENT_ID){const j=document.createElement("script");j.src="https://accounts.google.com/gsi/client";j.async=true;j.onload=drawGoogle;document.head.appendChild(j)}
-const setMode=m=>{mode=m;err("");gcred="";g("au-gm").textContent="";drawGoogle();
+const setMode=m=>{mode=m;err("");gcred="";g("au-gm").textContent="";g("au-g").style.display=GOOGLE_CLIENT_ID?"flex":"none";g("au-or").style.display=GOOGLE_CLIENT_ID?"flex":"none";g("au-or").querySelector("span").textContent=m=="in"?"or":"then";drawGoogle();
 ov.querySelectorAll("[data-m]").forEach(b=>b.setAttribute("aria-selected",b.dataset.m==m));
 g("au-t").textContent=m=="in"?"Welcome back":"Create your account";
-g("au-s").textContent=m=="in"?"Sign in with your username and password.":"Pick a username and password to get started.";
+g("au-s").textContent=m=="in"?(GOOGLE_CLIENT_ID?"Use Google, or your username and password.":"Sign in with your username and password."):(GOOGLE_CLIENT_ID?"Choose your Gmail, then pick a username and password.":"Pick a username and password to get started.");
 g("au-go").textContent=m=="in"?"Sign in":"Create account";
 g("au-cw").hidden=m=="in";g("au-uh").hidden=m=="in";g("au-ph").hidden=m=="in";
 Pw.autocomplete=m=="in"?"current-password":"new-password"};
