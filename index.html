@@ -628,7 +628,7 @@ const DR={on:false,tool:"pen",col:"#1a1a1a",last:null};
 const url=f=>TM_BASE+"bank_"+T.code+"/"+f;
 const mount=keep=>{A.innerHTML="";const d=document.createElement("div");d.className="tm";A.appendChild(d);if(!keep)scrollTo(0,0);return d};
 const lab=u=>`${u.season} ${u.year} · Paper ${u.paper}${u.variant} · Q${u.qnum}${u.parts&&u.parts.length?" "+u.parts.join(", "):""}`;
-const avail=p=>T.bank?T.bank.units.filter(u=>String(u.paper)==p&&u.tags.some(t=>T.topics.has(t))&&fits(u)&&(!T.unseen||!done(u))):[];
+const avail=p=>T.bank?T.bank.units.filter(u=>String(u.paper)==p&&u.tags.some(t=>T.topics.has(t))&&fits(u)&&(!T.unseen||!done(u))).filter((u,i,L)=>!u.dup||L.findIndex(v=>v.dup===u.dup)===i):[];
 const fits=u=>!T.off?.has(+u.year)&&(!T.ses||u.season==T.ses)&&(!T.hard||u.marks>=4);
 const filtered=()=>!!(T.off?.size||T.ses||T.hard);
 const chip=(on,attr,label)=>`<button class="tm-chip sm" aria-pressed="${on}" ${attr}>${label}</button>`;
