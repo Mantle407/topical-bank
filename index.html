@@ -655,7 +655,7 @@ const secs=L=>{if(T.tm=="none")return 0;if(T.tm=="auto")return Math.ceil(L.reduc
  const m=T.tm=="custom"?+T.cu:+T.tm;return Math.max(1,m||1)*60};
 const stop=()=>{clearInterval(T.iv2);if(T.iv){clearInterval(T.iv);T.iv=null}};
 
-async function loadBank(c){T.code=c;T.bank=banks[c]||null;T.err="";T.topics=new Set();T.open=new Set();T.off=new Set();T.ses="";T.hard=false;T.q="";{const cf=SUBJ[c].p;T.papers=new Set(Object.keys(cf));T.cnt={};Object.keys(cf).forEach(p=>T.cnt[p]=cf[p][2])}
+async function loadBank(c){T.pick=new Set();T.code=c;T.bank=banks[c]||null;T.err="";T.topics=new Set();T.open=new Set();T.off=new Set();T.ses="";T.hard=false;T.q="";{const cf=SUBJ[c].p;T.papers=new Set(Object.keys(cf));T.cnt={};Object.keys(cf).forEach(p=>T.cnt[p]=cf[p][2])}
  if(TM_BASE.includes("YOURNAME")){T.err="Topical Maker is not connected yet. Open Cambridge_Hub.html in Notepad, search for TM_BASE and replace the address with your GitHub Pages address.";return setup()}
  if(!T.bank){T.loading=true;setup();
   try{const r=await fetch(url("bank_"+c+".json"));if(!r.ok)throw 0;const B=await r.json();
@@ -749,8 +749,8 @@ function setup(fresh){stop();T.active=false;if(!signed()){window.home();return}c
   if(d.tm){T.tm=d.tm;setup();return}
   if(d.o=="sh"){T.shuffle=!T.shuffle;setup();return}
   if(d.o=="un"){T.unseen=!T.unseen;setup();return}
-  if(t.id=="tm-go"){if(total()>BIG&&!await ui.confirm(total()+" questions is a very big session. It may be slow to load, especially on a phone. Start anyway?"))return;T.kind="";start(build())}
-  if(t.id=="tm-pdf"){printPdf(build())}};
+  if(t.id=="tm-go"){askMode("Practise",async m=>{if(m=="manual"){picker("set");return}if(total()>BIG&&!await ui.confirm(total()+" questions is a very big session. It may be slow to load, especially on a phone. Start anyway?"))return;T.kind="";start(build())})}
+  if(t.id=="tm-pdf"){askMode("Make a PDF",m=>m=="manual"?picker("pdf"):printPdf(build()))}};
  r.oninput=e=>{if(e.target.id=="tm-q"){T.q=e.target.value;document.getElementById("tm-hits").innerHTML=hits();document.getElementById("tm-accs").hidden=!!T.q.trim()}
   if(e.target.id=="tm-cu"){T.cu=e.target.value;const sm=r.querySelector(".tm-act2 small");if(sm&&T.tm=="custom")sm.textContent=(T.cu||"?")+" min timer"}}}
 
@@ -803,6 +803,30 @@ function addCalc(r){if(!CALC.includes(T.code))return;
  const h=p.querySelector(".cc-h");h.onpointerdown=e=>{if(e.target.closest("button"))return;const b=p.getBoundingClientRect(),dx=e.clientX-b.left,dy=e.clientY-b.top;h.setPointerCapture(e.pointerId);
   h.onpointermove=m=>{p.style.left=Math.max(0,Math.min(innerWidth-b.width,m.clientX-dx))+"px";p.style.top=Math.max(0,Math.min(innerHeight-b.height,m.clientY-dy))+"px";p.style.right=p.style.bottom="auto"};
   h.onpointerup=h.onpointercancel=()=>h.onpointermove=null}}
+
+/* automatic or manual: choose how a set is put together */
+function askMode(what,then){const d=document.createElement("div");d.id="tm-mode";d.style.cssText=OV;
+ d.innerHTML=`<div role="dialog" aria-label="${what}" style="${BX}"><b style="width:100%">${what}</b><button class="btn" data-m="auto">Automatic</button><button class="btn alt" data-m="manual">Manual</button><button class="ghost sm" data-m="x">Cancel</button><span class="sub" style="width:100%">Automatic picks the questions for you. Manual lets you tick each one.</span></div>`;
+ d.onclick=e=>{const m=e.target===d?"x":e.target.dataset.m;if(!m)return;d.remove();if(m!="x")then(m)};document.body.appendChild(d)}
+/* every available question, under its topic heading */
+function picker(kind){stop();T.active=false;const b=T.bank,all=[...T.papers].sort().flatMap(p=>order0(avail(p)));
+ const groups=[...T.topics].sort((a,c)=>a.localeCompare(c,undefined,{numeric:true})).map(c=>[c,all.filter(u=>[...u.tags].filter(t=>T.topics.has(t)).sort((x,y)=>x.localeCompare(y,undefined,{numeric:true}))[0]==c)]).filter(g=>g[1].length);
+ const list=groups.flatMap(g=>g[1]),ids=new Set(list.map(u=>u.id));T.pick=new Set([...(T.pick||[])].filter(i=>ids.has(i)));
+ const r=mount(),go=kind=="pdf"?"Make PDF":"Start practice";
+ const item=u=>`<label class="tm-pk"><span class="tm-pkh"><input type="checkbox" data-id="${u.id}" ${T.pick.has(u.id)?"checked":""}><b>${esc(lab(u))}</b><span class="pill">${u.marks} mark${u.marks==1?"":"s"}</span>${u.tags.map(c=>`<span class="pill">${c} ${esc(b.topics[c]||"")}</span>`).join("")}</span><img src="${url(u.q_file)}" loading="lazy" ${u.q_w&&u.q_h?`width="${u.q_w}" height="${u.q_h}"`:""} alt="${esc(lab(u))}"></label>`;
+ r.innerHTML=`<style>.tm-pk{display:block;border:2px solid rgba(128,128,128,.3);border-radius:12px;padding:10px;margin:10px 0;cursor:pointer}.tm-pk:has(input:checked){border-color:#3846d8;box-shadow:0 0 0 2px #3846d8}.tm-pkh{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}.tm-pkh input{width:22px;height:22px}.tm-pk img{display:block;width:100%;max-width:760px;height:auto;min-height:60px;background:#fff;border-radius:6px}.tm-pkt{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:26px 0 4px}.tm-pkt h3{margin:0;flex:1}</style>
+ <button class="btn alt" id="tm-pkb">← Back</button><h2>Choose your questions</h2><p class="sub">${list.length} available from your topics, papers and filters.</p>
+ ${groups.map(([c,L],i)=>`<div class="tm-pkt"><h3>${c} ${esc(b.topics[c])} (${L.length})</h3><button class="ghost sm" data-all="${i}">Select or clear all</button></div>${L.map(item).join("")}`).join("")||`<p class="sub">No questions match. Go back and change your topics or filters.</p>`}
+ <div class="tm-bar tm-act2"><span><b id="tm-pkn"></b> selected</span><span><button class="btn" id="tm-pkgo">${go}</button></span></div>`;
+ const upd=()=>{document.getElementById("tm-pkn").textContent=T.pick.size;document.getElementById("tm-pkgo").disabled=!T.pick.size};upd();
+ r.onchange=e=>{const id=e.target.dataset.id;if(!id)return;e.target.checked?T.pick.add(id):T.pick.delete(id);upd()};
+ r.onclick=async e=>{const t=e.target.closest("button");if(!t)return;
+  if(t.id=="tm-pkb"){setup();return}
+  if(t.dataset.all!==undefined){const L=groups[+t.dataset.all][1],on=!L.every(u=>T.pick.has(u.id));L.forEach(u=>{on?T.pick.add(u.id):T.pick.delete(u.id);r.querySelector(`input[data-id="${u.id}"]`).checked=on});upd();return}
+  if(t.id=="tm-pkgo"){const L=list.filter(u=>T.pick.has(u.id));if(!L.length)return;
+   if(kind=="pdf"){printPdf(L);return}
+   if(L.length>BIG&&!await ui.confirm(L.length+" questions is a very big session. It may be slow to load, especially on a phone. Start anyway?"))return;T.kind="";start(L)}}}
+const order0=L=>L.slice().sort((a,c)=>c.year-a.year||a.variant-c.variant||a.qnum-c.qnum);
 
 function practice(){stop();T.active=true;T.start=Date.now();T.warn=false;T.rid=null;const r=mount();
  const card=(u,i)=>{const mc=u.type=="mcq",pd=T.pads[u.id];return `<article class="tm-q" data-i="${i}"><div class="tm-h"><b>${i+1}.</b><span class="pill">${esc(lab(u))}</span><span class="pill">${u.marks} mark${u.marks==1?"":"s"}</span>${u.tags.map(c=>`<span class="pill">${c} ${esc(T.bank.topics[c]||"")}</span>`).join("")}${flagBtn(u)}</div>
