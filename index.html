@@ -303,6 +303,15 @@ const now=local(k),final=merge(before,now,m);store("sh-base",k,m);write(k,final)
 if(J(final)!==J(now)&&ld(SK,null)===k&&document.activeElement?.id!=="sh-nt")document.getElementById("sh-dash")?.remove();
 bad=false;last=Date.now();mark();return}
 throw 0}catch(e){bad=true;last=Date.now();mark()}};
+/* plan and token balances live on the server */
+window.tokenCall=async spend=>{const k=ld(SK,null),u=ld(UK,{})[k];if(!u||!u.token)throw 0;
+const r=await api({action:"tokens",user:k,token:u.token,spend});if(!r.plan)throw 0;
+const me=ld(UK,{})[k];if(me)store(UK,k,{...me,plan:r.plan,tk:{pdf:r.pdf,set:r.set}});return r};
+window.redeem=async code=>{const k=ld(SK,null),u=ld(UK,{})[k];if(!u||!u.token)return ui.alert("Sign in first.");
+try{const r=await api({action:"redeem",user:k,token:u.token,code});
+if(r.plan){await window.tokenCall();window.refreshQuota?.();return ui.alert("Code accepted. You're on "+(r.plan=="ultra"?"Ultra":"Pro")+" for 30 days.")}
+ui.alert({wrong:"That code isn't valid or has already been used.",wait:"Too many tries. Wait 15 minutes.",higher:"You're already on Ultra. Save this Pro code for later.",dev:"You already have everything."}[r.error]||"Couldn't redeem the code. Please try again.")}
+catch(e){ui.alert("Couldn't reach the server. Check your internet.")}};
 const sync=()=>busy||(busy=run().finally(()=>busy=null));
 const signOut=async()=>{if(ON){if(busy)await busy;await sync();const k=ld(SK,null),u=ld(UK,{})[k];if(u)store(UK,k,{name:u.name})}
 try{localStorage.removeItem(SK)}catch(e){}render()};
@@ -588,32 +597,46 @@ const done=u=>{const p=prog()[u.id];if(!p||p.x)return false;if(u.type=="mcq")ret
 const hist=()=>{const p=prog();return Object.keys(p).filter(k=>k.startsWith("~h")&&!p[k].x).map(k=>({...p[k],key:k})).sort((a,b)=>b.d-a.d)};
 const banks={};
 /* daily tokens for PDFs and practice; unused ones carry over. The exempt name is case-sensitive */
-const UNLIMITED=["Mantle407"];
-const DAILY={pdf:40,set:50};
+/* plans and their daily tokens; Pro and Ultra come from redeem codes */
+const PLANS={base:{name:"Base",pdf:40,set:50},
+pro:{name:"Pro",pdf:200,set:250},
+ultra:{name:"Ultra",pdf:400,set:500},
+dev:{name:"Developer",pdf:Infinity,set:Infinity}};
+/* the plan comes from the server when the account syncs */
+const account=()=>ld("sh-users",{})[who()]||{};
+const plan=()=>PLANS[account().plan]?account().plan:"base";
+const DAILY={get pdf(){return PLANS[plan()].pdf},get set(){return PLANS[plan()].set}};
+function showPlans(msg){document.getElementById("tm-plans")?.remove();const d=document.createElement("dialog"),now=plan();d.id="tm-plans";
+ d.innerHTML=`<style>#tm-plans{width:calc(100% - 32px);max-width:720px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:20px}#tm-plans::backdrop{background:rgba(0,0,0,.55)}.pl-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:14px 0}.pl{display:flex;flex-direction:column;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px}.pl.on{border:2px solid var(--brand)}.pl h3,.pl p{margin:0}.pl ul{margin:0;padding-left:18px;flex:1}</style>
+ <h2 style="margin:0">Choose your plan</h2>${msg?`<p>${esc(msg)}</p>`:""}<div class="pl-g">${Object.entries(PLANS).filter(([k])=>k!="dev"||now=="dev").map(([k,v])=>`<section class="pl ${k==now?"on":""}"><h3>${v.name}</h3><p>${k=="dev"?"Just for you":k=="base"?"Free":"30 days with a code"}</p><ul><li>${k=="dev"?"Unlimited":v.pdf} PDF tokens a day</li><li>${k=="dev"?"Unlimited":v.set} practice tokens a day</li></ul>${k==now?`<button class="btn alt" disabled>Your plan</button>`:""}</section>`).join("")}</div>
+ ${now=="dev"?"":`<div style="display:flex;gap:8px;flex-wrap:wrap"><input class="tm-in" id="pl-code" maxlength="10" placeholder="Enter your code" aria-label="Redeem code"><button class="btn" data-redeem>Redeem</button></div>`}
+ <p class="sub">Unused tokens carry over.</p><button class="btn alt" data-close>Close</button>`;
+ d.onclick=e=>{const t=e.target.closest("button");if(!t)return;if("close" in t.dataset){d.close();return}if(!("redeem" in t.dataset))return;const code=d.querySelector("#pl-code").value.trim();if(!code)return;d.close();
+  if(who()==="guest")ui.alert("Sign in first.");else window.redeem(code)};
+ d.onclose=()=>d.remove();document.body.appendChild(d);d.showModal()}
+document.addEventListener("click",e=>{if(e.target.closest("[data-plans]"))showPlans()});
 /* multiple choice costs 1; written (structured, practical): 1-4 marks cost 2, 5-8 cost 3, above 8 cost 4 */
 const cost=u=>u.type=="mcq"?1:u.marks<=4?2:u.marks<=8?3:4;
 const costAll=L=>L.reduce((a,u)=>a+cost(u),0);
 const today=()=>new Date().toLocaleDateString("en-CA");
-const limited=()=>!UNLIMITED.includes((ld("sh-users",{})[who()]||{}).name);
-const resetIn=()=>{const n=new Date(),m=Math.max(1,Math.ceil((new Date(n.getFullYear(),n.getMonth(),n.getDate()+1)-n)/60000));return m<60?m+"m":Math.floor(m/60)+"h "+m%60+"m"};
+const limited=()=>plan()!=="dev";
+const resetIn=()=>{const m=Math.max(1,Math.ceil((864e5-(Date.now()+108e5)%864e5)/6e4));return m<60?m+"m":Math.floor(m/60)+"h "+m%60+"m"}; /* midnight in Riyadh */
 /* a balance is what was left on its last day, plus the daily amount for each day since */
-const balance=(x,k)=>(x.bal??DAILY[k])+Math.max(0,Math.round((Date.parse(today())-Date.parse(x.day))/864e5))*DAILY[k];
-const accountLeft=k=>{let x=prog()["~lim-"+k];
-if(!x){x={day:today(),bal:DAILY[k],t:1};if(who()!=="guest")setp("~lim-"+k,x)} /* t:1 so a synced record always wins */
-return balance(x,k)};
-/* this browser has its own balance shared by every account on it, so new usernames don't get fresh tokens */
-const deviceLeft=k=>{const d=ld("sh-device",{});
-if(!d[k]){if(who()==="guest")return DAILY[k];d[k]={day:today(),bal:accountLeft(k)};sv("sh-device",d)}
-return balance(d[k],k)};
-const tokensLeft=k=>Math.min(accountLeft(k),deviceLeft(k));
-const tokenCard=(k,name)=>{const free=!limited(),n=free?"∞":tokensLeft(k),pc=free?100:Math.min(100,100*n/DAILY[k]);
+const tokensLeft=k=>account().tk?.[k]??0;
+const tokenCard=(k,name)=>{const free=!limited(),n=free?"∞":account().tk?tokensLeft(k):"…",pc=free?100:Math.min(100,100*n/DAILY[k]);
 return `<div class="tk"><span>${name}</span><b>${n}</b><small>${free?"unlimited":"tokens left"}</small><i><u style="width:${pc}%"></u></i>${free?"":`<small>+${DAILY[k]} in ${resetIn()}</small>`}</div>`};
-const quota=()=>`<div class="tk-row">${tokenCard("set","Practice")}${tokenCard("pdf","PDF")}</div>${limited()?`<p class="sub tk-cost">Per question: multiple choice 1, written 2 to 4</p>`:""}`;
-const showQuota=()=>{const e=document.getElementById("tm-quota");if(e)e.innerHTML=quota()};
+let seen="",paying=false;
+const quota=()=>{const now=who()+Math.floor(Date.now()/6e4);if(now!==seen){seen=now;setTimeout(refresh)}return `<div class="tk-row">${tokenCard("set","Practice")}${tokenCard("pdf","PDF")}</div>${limited()?`<p class="sub tk-cost">Per question: multiple choice 1, written 2 to 4</p><button class="btn" data-plans>Get more tokens</button>`:`<button class="btn" data-plans>Developer mode</button>`}`};
+const refresh=async()=>{try{await window.tokenCall()}catch(e){}showQuota()};
+const showQuota=window.refreshQuota=()=>{const e=document.getElementById("tm-quota");if(e)e.innerHTML=quota()};
 setInterval(showQuota,15000);
-const over=(k,L)=>{const n=costAll(L);if(!limited()||n<=tokensLeft(k))return false;ui.alert(`This ${k=="pdf"?"PDF":"practice session"} needs ${n} tokens and you have ${tokensLeft(k)}. Choose fewer questions, or wait: ${DAILY[k]} more arrive in ${resetIn()}.`);return true};
-const spend=(k,n)=>{if(!limited())return;const acc=Math.max(0,accountLeft(k)-n),dev=Math.max(0,deviceLeft(k)-n),d=ld("sh-device",{});
-d[k]={day:today(),bal:dev};sv("sh-device",d);setp("~lim-"+k,{day:today(),bal:acc,t:Date.now()});showQuota()};
+const short=(k,n)=>showPlans(`This ${k=="pdf"?"PDF":"practice session"} needs ${n} tokens and you have ${tokensLeft(k)}. Choose fewer questions, or wait: ${DAILY[k]} more arrive in ${resetIn()}.`);
+const offline=()=>ui.alert("Couldn't check your tokens. Check your internet, or sign out and in again.");
+const over=async(k,L)=>{try{await window.tokenCall()}catch(e){offline();return true}
+const n=costAll(L);if(!limited()||n<=tokensLeft(k))return false;short(k,n);return true};
+/* the server checks and takes the tokens in one step */
+const spend=async(k,n)=>{if(paying)return false;paying=true;
+try{const r=await window.tokenCall({k,n});showQuota();if(!r.ok)short(k,n);return r.ok}catch(e){offline();return false}finally{paying=false}};
 /* revision: flags are stored beside results under "*"+id, so they sync with the account */
 const flagged=u=>{const p=prog()["*"+u.id];return !!p&&!p.x};
 const flagBtn=u=>`<button class="ghost sm" data-flag aria-pressed="${flagged(u)}">${flagged(u)?"★ Flagged":"☆ Flag"}</button>`;
@@ -666,7 +689,7 @@ async function loadBank(c){T.pick=new Set();T.code=c;T.bank=banks[c]||null;T.err
   T.loading=false}
  setup()}
 
-function start(L){if(over("set",L))return;spend("set",costAll(L));T.list=L;T.res={};T.ans={};T.str={};T.pads={};T.typed={};T.fin=false;T.warn=false;T.rid=null;T.spent={};T.cur=null;practice()}
+async function start(L){if(!await spend("set",costAll(L)))return;T.list=L;T.res={};T.ans={};T.str={};T.pads={};T.typed={};T.fin=false;T.warn=false;T.rid=null;T.spent={};T.cur=null;practice()}
 function startRevision(kind,topic){const M=mine(),P=prog();let L;
  if(topic){const rank=u=>!done(u)?0:wrong(u)?1:2;L=order(M.filter(u=>u.tags.includes(topic)),Infinity).sort((a,b)=>rank(a)-rank(b)).slice(0,10)}
  else{const key=u=>kind=="flag"?"*"+u.id:u.id;L=M.filter(kind=="flag"?flagged:wrong).sort((a,b)=>P[key(a)].t-P[key(b)].t).slice(0,20)}
@@ -814,9 +837,9 @@ function picker(kind){stop();T.active=false;const b=T.bank,all=[...T.papers].sor
  const list=groups.flatMap(g=>g[1]),ids=new Set(list.map(u=>u.id));T.pick=new Set([...(T.pick||[])].filter(i=>ids.has(i)));
  const r=mount(),go=kind=="pdf"?"Make PDF":"Start practice";
  const item=u=>`<label class="tm-pk"><span class="tm-pkh"><input type="checkbox" data-id="${u.id}" ${T.pick.has(u.id)?"checked":""}><b>${esc(lab(u))}</b><span class="pill">${u.marks} mark${u.marks==1?"":"s"}</span>${u.tags.map(c=>`<span class="pill">${c} ${esc(b.topics[c]||"")}</span>`).join("")}</span><img src="${url(u.q_file)}" loading="lazy" ${u.q_w&&u.q_h?`width="${u.q_w}" height="${u.q_h}"`:""} alt="${esc(lab(u))}"></label>`;
- r.innerHTML=`<style>.tm-pk{display:block;border:2px solid rgba(128,128,128,.3);border-radius:12px;padding:10px;margin:10px 0;cursor:pointer}.tm-pk:has(input:checked){border-color:#3846d8;box-shadow:0 0 0 2px #3846d8}.tm-pkh{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}.tm-pkh input{width:22px;height:22px}.tm-pk img{display:block;width:100%;max-width:760px;height:auto;min-height:60px;background:#fff;border-radius:6px}.tm-pkt{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:26px 0 4px}.tm-pkt h3{margin:0;flex:1}</style>
+ r.innerHTML=`<style>.tm-pk{display:block;border:2px solid rgba(128,128,128,.3);border-radius:12px;padding:10px;margin:10px 0;cursor:pointer}.tm-pk:has(input:checked){border-color:#3846d8;box-shadow:0 0 0 2px #3846d8}.tm-pkh{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}.tm-pkh input{width:22px;height:22px}.tm-pk img{display:block;width:100%;max-width:760px;height:auto;min-height:60px;background:#fff;border-radius:6px}.tm-pkt{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:26px 0 4px}.tm-pkt h3{margin:0;flex:1}.tm-pkp{margin:16px 0 0}</style>
  <button class="btn alt" id="tm-pkb">← Back</button><h2>Choose your questions</h2><p class="sub">${list.length} available from your topics, papers and filters.</p>
- ${groups.map(([c,L],i)=>`<div class="tm-pkt"><h3>${c} ${esc(b.topics[c])} (${L.length})</h3><button class="ghost sm" data-all="${i}">Select or clear all</button></div>${L.map(item).join("")}`).join("")||`<p class="sub">No questions match. Go back and change your topics or filters.</p>`}
+ ${groups.map(([c,L],i)=>`<div class="tm-pkt"><h3>${c} ${esc(b.topics[c])} (${L.length})</h3><button class="ghost sm" data-all="${i}">Select or clear all</button></div>${L.map((u,j)=>(kind=="pdf"&&(!j||L[j-1].paper!=u.paper)?`<h4 class="tm-pkp">${esc(SUBJ[T.code].p[u.paper][0])}</h4>`:"")+item(u)).join("")}`).join("")||`<p class="sub">No questions match. Go back and change your topics or filters.</p>`}
  <div class="tm-bar tm-act2"><span><b id="tm-pkn"></b> selected</span><span><button class="btn" id="tm-pkgo">${go}</button></span></div>`;
  const upd=()=>{document.getElementById("tm-pkn").textContent=T.pick.size;document.getElementById("tm-pkgo").disabled=!T.pick.size};upd();
  r.onchange=e=>{const id=e.target.dataset.id;if(!id)return;e.target.checked?T.pick.add(id):T.pick.delete(id);upd()};
@@ -956,7 +979,7 @@ async function savePdf(P){
    obj(id+1,`<</Length ${draw.length}>>`,draw);
    obj(id+2,`<</Type/XObject/Subtype/Image/Width ${W}/Height ${H}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${b.size}>>`,b)});
   const start=len,N=off.length;add(`xref\n0 ${N}\n0000000000 65535 f \n`+off.slice(1).map(o=>String(o).padStart(10,"0")+" 00000 n \n").join("")+`trailer\n<</Size ${N}/Root 1 0 R>>\nstartxref\n${start}\n%%EOF`);
-  spend("pdf",T.pdfN);pdfReady(new Blob(out,{type:"application/pdf"}),SUBJ[T.code].n.replace(/ /g,"-")+"-questions.pdf")}
+  if(await spend("pdf",T.pdfN))pdfReady(new Blob(out,{type:"application/pdf"}),SUBJ[T.code].n.replace(/ /g,"-")+"-questions.pdf")}
  catch(e){ui.alert("Couldn't make the PDF on this device. Try fewer questions.")}}
 /* a fresh tap to save or share: browsers block downloads started long after the first tap */
 function pdfReady(blob,name){document.getElementById("tm-ready")?.remove();const u=URL.createObjectURL(blob),d=document.createElement("div");d.id="tm-ready";
@@ -966,7 +989,7 @@ function pdfReady(blob,name){document.getElementById("tm-ready")?.remove();const
  if(!can)d.querySelector("[data-s]").textContent="Open / print";
  d.onclick=e=>{if(e.target.dataset.s!==undefined){if(can)navigator.share({files:[f]}).catch(()=>{});else window.open(u)}if(e.target.dataset.x!==undefined){d.remove();URL.revokeObjectURL(u)}};
  document.body.appendChild(d)}
-async function printPdf(L){if(over("pdf",L))return;T.pdfN=costAll(L);try{await makePdf(L)}catch(e){ui.alert("Couldn't make the PDF. Please try again.")}finally{document.getElementById("tm-busy")?.remove()}}
+async function printPdf(L){if(await over("pdf",L))return;T.pdfN=costAll(L);try{await makePdf(L)}catch(e){ui.alert("Couldn't make the PDF. Please try again.")}finally{document.getElementById("tm-busy")?.remove()}}
 async function makePdf(L){if(L.length>BIG&&!await ui.confirm("A PDF of "+L.length+" questions can take a long time and may freeze your browser, especially on a phone. Make it anyway?"))return;const P=document.getElementById("tm-print");P.innerHTML="";
  /* CAP = usable page height in mm; fits both A4 and US Letter */
  const CAP=250,WMM=188,HEAD=5,GAP=5;let pg=null,y=0,miss=0;
