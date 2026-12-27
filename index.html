@@ -856,7 +856,7 @@ function picker(kind){stop();T.active=false;const b=T.bank,all=[...T.papers].sor
 const order0=L=>L.slice().sort((a,c)=>c.year-a.year||a.variant-c.variant||a.qnum-c.qnum);
 
 function practice(){stop();T.active=true;T.start=Date.now();T.warn=false;T.rid=null;const r=mount();
- const card=(u,i)=>{const mc=u.type=="mcq",pd=T.pads[u.id];return `<article class="tm-q" data-i="${i}"><div class="tm-h"><b>${i+1}.</b><span class="pill">${esc(lab(u))}</span><span class="pill">${u.marks} mark${u.marks==1?"":"s"}</span>${u.tags.map(c=>`<span class="pill">${c} ${esc(T.bank.topics[c]||"")}</span>`).join("")}${flagBtn(u)}</div>
+ const card=(u,i)=>{const mc=u.type=="mcq",pd=T.pads[u.id];return `<article class="tm-q" data-i="${i}"><div class="tm-h"><b>${i+1}.</b><span class="pill">${esc(lab(u))}</span><span class="pill">${u.marks} mark${u.marks==1?"":"s"}</span>${u.tags.map(c=>`<span class="pill tm-tp">${c} ${esc(T.bank.topics[c]||"")}</span>`).join("")}${flagBtn(u)}</div>
   <div class="tm-w"><img src="${url(u.q_file)}" loading="lazy" alt="Question ${i+1}"><canvas class="tm-dr" data-id="${u.id}" data-k="img"></canvas></div>
   ${mc?`<div class="tm-ab">${"ABCD".split("").map(l=>`<button data-l="${l}" class="${T.ans[u.id]==l?"sel":""}">${l}</button>`).join("")}</div><div class="tm-fb"></div>`
   :`<button class="btn alt" data-ms style="margin-top:12px">Show mark scheme</button><div class="tm-ms" hidden>${u.ms_file?`<a href="${url(u.ms_file)}" target="_blank" rel="noopener"><img src="${url(u.ms_file)}" loading="lazy" alt="Mark scheme ${i+1}"></a>`:`<p class="sub">No mark scheme was matched for this one (${esc((u.ms_labels||[]).join(", ")||"no label")}). Check the original paper.</p>`}
@@ -867,8 +867,14 @@ function practice(){stop();T.active=true;T.start=Date.now();T.warn=false;T.rid=n
   <textarea hidden data-ty placeholder="Type your answer or working here…">${esc(T.typed[u.id]||"")}</textarea></article>`};
  r.innerHTML=`<div class="tm-lock" id="tm-lock">🔒 Session in progress. It can't be paused. Finish every question, or press Quit to leave without a score.</div><h2>${esc(SUBJ[T.code].n)} practice</h2>
  <div class="tm-tool"><span id="tm-t">${T.tm=="none"?"No timer":""}</span><button data-dr aria-pressed="${DR.on}">✍ Draw: ${DR.on?"On":"Off"}</button><button data-tool="pen" aria-pressed="${DR.tool=="pen"}">Pen</button><button data-tool="era" aria-pressed="${DR.tool=="era"}">Eraser</button>
- ${["#1a1a1a","#1f4fe0","#d62d20"].map(c=>`<button class="c" data-col="${c}" style="background:${c}" aria-pressed="${DR.col==c}" aria-label="colour"></button>`).join("")}<button data-undo>Undo</button></div>
+ ${["#1a1a1a","#1f4fe0","#d62d20"].map(c=>`<button class="c" data-col="${c}" style="background:${c}" aria-pressed="${DR.col==c}" aria-label="colour"></button>`).join("")}<button data-undo>Undo</button><button id="tm-hide"></button></div>
+ <style>.tm-notopics .tm-q .tm-tp{display:none}</style>
  <div id="tm-sumw"></div>`+T.list.map(card).join("")+`<div id="tm-warn"></div><div class="tm-bar"><span id="tm-sc">${status()}</span><span><button class="btn alt" id="tm-pdf2">Printable PDF</button> <button class="btn alt" id="tm-share">Share set</button> <button class="btn alt" id="tm-quit">Quit</button> <button class="btn" id="tm-fin">Finish</button><button class="btn" id="tm-ret" hidden>Return</button></span></div>`;
+ /* hide topic names while answering; the choice is remembered on this device */
+ const hb=document.getElementById("tm-hide"),showTopics=hide=>{r.classList.toggle("tm-notopics",hide);hb.textContent=hide?"Show topics":"Hide topics"};
+ if(T.hideTp===undefined){try{T.hideTp=localStorage.getItem("tm-hide-topics")=="1"}catch(e){T.hideTp=false}}
+ showTopics(T.hideTp);
+ hb.onclick=e=>{e.stopPropagation();T.hideTp=!T.hideTp;try{localStorage.setItem("tm-hide-topics",T.hideTp?"1":"0")}catch(x){}showTopics(T.hideTp)};
  addCalc(r);r.classList.toggle("drawing",DR.on);r.querySelectorAll("canvas.tm-dr").forEach(initCv);
  const upd=()=>{document.getElementById("tm-sc").textContent=status();if(T.warn&&!T.fin)showWarn(false)};
  const pend=()=>({m:T.list.filter(u=>u.type=="mcq"&&!T.ans[u.id]),w:T.list.filter(u=>u.type!="mcq"&&!T.res[u.id])});
@@ -892,7 +898,7 @@ function practice(){stop();T.active=true;T.start=Date.now();T.warn=false;T.rid=n
   setp(T.rid,{t:Date.now(),d:pv.d||Date.now(),code:T.code,ids:T.list.map(u=>u.id),sub:SUBJ[T.code].n,kind:T.kind||(mock?"Mock":"Topical"),papers:ps,n:T.list.length,mcS,mcM,wS,wM,s:mcS+wS,m:mcM+wM,
    el:pv.el!=null?pv.el:Math.round((Date.now()-T.start)/1000),lim:T.tm=="none"?0:secs(T.list),ta:pv.ta||timing(),auto:pv.auto!=null?pv.auto:!!T.auto,
    tp:[...T.topics].sort().map(c=>c+" "+(T.bank.topics[c]||"")).slice(0,40)})}
- function unlock(){T.active=false;document.getElementById("tm-quit").hidden=true;document.getElementById("tm-fin").hidden=true;document.getElementById("tm-ret").hidden=false;document.getElementById("tm-lock").hidden=true;document.getElementById("tm-warn").innerHTML="";clearTimeout(T.fx1);clearTimeout(T.fx2);r.querySelectorAll(".tm-miss").forEach(q=>q.classList.remove("tm-miss","fade"))}
+ function unlock(){T.active=false;r.classList.remove("tm-notopics");hb.hidden=true;document.getElementById("tm-quit").hidden=true;document.getElementById("tm-fin").hidden=true;document.getElementById("tm-ret").hidden=false;document.getElementById("tm-lock").hidden=true;document.getElementById("tm-warn").innerHTML="";clearTimeout(T.fx1);clearTimeout(T.fx2);r.querySelectorAll(".tm-miss").forEach(q=>q.classList.remove("tm-miss","fade"))}
  T.iv2=setInterval(()=>{if(T.fin||!T.active||document.hidden||!r.isConnected)return;const q=curQ();if(q){const id=T.list[+q.dataset.i].id;T.spent[id]=(T.spent[id]||0)+1}},1000);
  if(T.tm!="none"){T.left=secs(T.list);T.end=Date.now()+T.left*1000;const te=document.getElementById("tm-t"),tick=()=>{T.left=Math.max(0,Math.ceil((T.end-Date.now())/1000));te.textContent="⏱ "+tfmt(T.left);te.classList.toggle("low",T.left<=60);if(T.left<=0){stop();finish(true)}};tick();T.iv=setInterval(tick,1000)}
  function finish(auto){if(T.fin)return;T.fin=true;T.auto=!!auto;stop();let s=0,m=0;
