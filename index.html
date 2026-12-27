@@ -324,7 +324,7 @@ window.deleteAccount=async()=>{const k=ld(SK,null),u=ld(UK,{})[k];if(!u)return;
 const typed=await ui.prompt("This permanently deletes your account and everything saved in it. Type your username to confirm:");
 if(typed===null)return;if(typed!==u.name)return ui.alert("That doesn't match your username. Nothing was deleted.");
 try{if(ON){if(busy)await busy;const r=await api({action:"delete",user:k,token:u.token});if(!r.deleted)return ui.alert("Couldn't delete your account. Nothing was deleted.")}
-["sh-users","sh-data","sh-tm","sh-base"].forEach(n=>store(n,k));localStorage.removeItem(SK);render();ui.alert("Your account has been deleted.")}
+["sh-users","sh-data","sh-tm","sh-base","sh-cards"].forEach(n=>store(n,k));localStorage.removeItem(SK);render();ui.alert("Your account has been deleted.")}
 catch(e){ui.alert("Couldn't reach the server, so we can't confirm the account was deleted. Try signing in to check.")}};
 let mode="in",opener=null;
 const acct=document.createElement("span");acct.id="acct";
@@ -983,19 +983,27 @@ async function savePdf(P){
    obj(id+1,`<</Length ${draw.length}>>`,draw);
    obj(id+2,`<</Type/XObject/Subtype/Image/Width ${W}/Height ${H}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${b.size}>>`,b)});
   const start=len,N=off.length;add(`xref\n0 ${N}\n0000000000 65535 f \n`+off.slice(1).map(o=>String(o).padStart(10,"0")+" 00000 n \n").join("")+`trailer\n<</Size ${N}/Root 1 0 R>>\nstartxref\n${start}\n%%EOF`);
-  if(await spend("pdf",T.pdfN))pdfReady(new Blob(out,{type:"application/pdf"}),SUBJ[T.code].n.replace(/ /g,"-")+"-questions.pdf")}
+  return new Blob(out,{type:"application/pdf"})}
  catch(e){ui.alert("Couldn't make the PDF on this device. Try fewer questions.")}}
 /* a fresh tap to save or share: browsers block downloads started long after the first tap */
-function pdfReady(blob,name){document.getElementById("tm-ready")?.remove();const u=URL.createObjectURL(blob),d=document.createElement("div");d.id="tm-ready";
- d.style.cssText=OV;
- d.innerHTML=`<div role="dialog" aria-label="Your PDF is ready" style="${BX}"><b style="width:100%">Your PDF is ready</b><a class="btn" href="${u}" download="${name}">Download</a><button class="btn alt" data-s>Share / print</button><button class="btn alt" data-x>Close</button></div>`;
- const f=window.File&&new File([blob],name,{type:blob.type}),can=f&&navigator.canShare&&navigator.canShare({files:[f]});
- if(!can)d.querySelector("[data-s]").textContent="Open / print";
- d.onclick=e=>{if(e.target.dataset.s!==undefined){if(can)navigator.share({files:[f]}).catch(()=>{});else window.open(u)}if(e.target.dataset.x!==undefined){d.remove();URL.revokeObjectURL(u)}};
+function pdfReady(files){document.getElementById("tm-ready")?.remove();const d=document.createElement("div");d.id="tm-ready";d.style.cssText=OV;
+ const F=files.map(x=>{const f=window.File&&new File([x.blob],x.name,{type:x.blob.type});return{...x,u:URL.createObjectURL(x.blob),f,can:!!(f&&navigator.canShare&&navigator.canShare({files:[f]}))}});
+ d.innerHTML=`<div role="dialog" aria-label="Your PDF is ready" style="${BX}"><b style="width:100%">Your PDF${F.length>1?"s are":" is"} ready</b>${F.map((x,i)=>`<div style="width:100%;display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center"><span style="width:100%">${x.label}</span><a class="btn" href="${x.u}" download="${x.name}">Download</a><button class="btn alt" data-s="${i}">${x.can?"Share / print":"Open / print"}</button></div>`).join("")}<button class="btn alt" data-x>Close</button></div>`;
+ d.onclick=e=>{const i=e.target.dataset.s;if(i!==undefined){const x=F[+i];if(x.can)navigator.share({files:[x.f]}).catch(()=>{});else window.open(x.u)}if(e.target.dataset.x!==undefined){d.remove();F.forEach(x=>URL.revokeObjectURL(x.u))}};
  document.body.appendChild(d)}
+/* what goes in the PDF: questions, mark scheme, and whether the mark scheme is its own file */
+const pdfOpt={q:true,ms:true,sep:false};
+function askPdf(){return new Promise(done=>{const d=document.createElement("div");d.id="tm-popt";d.style.cssText=OV;
+ const row=(k,t)=>`<label style="width:100%;display:flex;gap:10px;align-items:center;text-align:left;cursor:pointer"><input type="checkbox" data-k="${k}" ${pdfOpt[k]?"checked":""} style="width:20px;height:20px;flex:none">${t}</label>`;
+ d.innerHTML=`<div role="dialog" aria-label="PDF options" style="${BX}"><b style="width:100%">What goes in the PDF?</b>${row("q","Question paper")}${row("ms","Mark scheme")}${row("sep","Mark scheme as a separate PDF")}<button class="btn" data-go>Make PDF</button><button class="btn alt" data-x>Cancel</button></div>`;
+ const box=k=>d.querySelector(`[data-k="${k}"]`),upd=()=>{box("sep").disabled=!(box("q").checked&&box("ms").checked);box("sep").parentNode.style.opacity=box("sep").disabled?.5:1;d.querySelector("[data-go]").disabled=!(box("q").checked||box("ms").checked)};
+ const end=v=>{d.remove();done(v)};
+ d.onchange=upd;d.onclick=e=>{if(e.target.dataset.go!==undefined){for(const k in pdfOpt)pdfOpt[k]=box(k).checked;end({...pdfOpt})}else if(e.target==d||e.target.dataset.x!==undefined)end(null)};
+ d.onkeydown=e=>{if(e.key=="Escape")end(null)};
+ document.body.appendChild(d);upd();d.querySelector("[data-go]").focus()})}
 let makingPdf=false;
-async function printPdf(L){if(makingPdf)return;makingPdf=true;try{if(await over("pdf",L))return;T.pdfN=costAll(L);await makePdf(L)}catch(e){ui.alert("Couldn't make the PDF. Please try again.")}finally{makingPdf=false;document.getElementById("tm-busy")?.remove()}}
-async function makePdf(L){if(L.length>BIG&&!await ui.confirm("A PDF of "+L.length+" questions can take a long time and may freeze your browser, especially on a phone. Make it anyway?"))return;const P=document.getElementById("tm-print");P.innerHTML="";
+async function printPdf(L){if(makingPdf)return;makingPdf=true;try{const o=await askPdf();if(!o||await over("pdf",L))return;T.pdfN=costAll(L);await makePdf(L,o)}catch(e){ui.alert("Couldn't make the PDF. Please try again.")}finally{makingPdf=false;document.getElementById("tm-busy")?.remove()}}
+async function makePdf(L,o){if(L.length>BIG&&!await ui.confirm("A PDF of "+L.length+" questions can take a long time and may freeze your browser, especially on a phone. Make it anyway?"))return;const P=document.getElementById("tm-print");P.innerHTML="";
  /* CAP = usable page height in mm; fits both A4 and US Letter */
  const CAP=250,WMM=188,HEAD=5,GAP=5;let pg=null,y=0,miss=0;
  const np=()=>{pg=document.createElement("section");pg.className="pg";P.appendChild(pg);y=0};
@@ -1048,15 +1056,22 @@ async function makePdf(L){if(L.length>BIG&&!await ui.confirm("A PDF of "+L.lengt
   while(top<h){if(p6){while(top<h&&blank[top])top++;if(top>=h)break;top=Math.max(0,top-6)}const rem=Math.floor((room-y)/k);let take=Math.min(h-top,rem);if(take<h-top){const c=cut(top,top+take);if(c)take=c-top}
    piece(box(left,first?right:right+" (continued)"),c0,top,take,WMM);first=false;top+=take;if(top<h)np()}
   y+=GAP}
- np();const mcq=L.some(u=>u.type=="mcq");
+ const mcq=L.some(u=>u.type=="mcq"),files=[],slug=SUBJ[T.code].n.replace(/ /g,"-");
+ const save=async(name,label)=>{if(miss&&!await ui.confirm(miss+" image(s) could not be loaded (they are marked in the PDF). Make the PDF anyway?"))return false;
+  const blob=await savePdf(P);P.innerHTML="";miss=0;if(!blob)return false;files.push({blob,name:slug+"-"+name+".pdf",label});return true};
+ if(o.q){np();
  const hd=document.createElement("div");hd.className="lb";hd.style.cssText="height:auto;font-size:14pt;line-height:8mm";hd.textContent=`${SUBJ[T.code].n} topical questions · ${L.length} questions · ${L.reduce((a,u)=>a+u.marks,0)} marks`;pg.appendChild(hd);y+=9;
  for(let i=0;i<L.length;i++)busyMsg(`Loading question ${i+1} of ${L.length}…`),await place(L[i].q_file,"",lab(L[i]),i+1,L[i].paper==6||L[i].paper==4||((L[i].subject=="9701"||L[i].subject=="9702")&&L[i].type!="mcq"));
- np();const h2=document.createElement("div");h2.className="lb";h2.style.cssText="height:auto;font-size:14pt;line-height:8mm";h2.textContent="Mark scheme";pg.appendChild(h2);y+=9;
+ }
+ if(o.q&&o.ms&&o.sep&&!await save("questions","Question paper"))return;
+ if(o.ms){np();const h2=document.createElement("div");h2.className="lb";h2.style.cssText="height:auto;font-size:14pt;line-height:8mm";h2.textContent=o.q&&!o.sep?"Mark scheme":SUBJ[T.code].n+" mark scheme";pg.appendChild(h2);y+=9;
  if(mcq){const k=document.createElement("div");k.className="key";k.style.cssText="display:grid;grid-template-columns:repeat(5,1fr);gap:2mm;margin-bottom:4mm";
   L.forEach((u,i)=>{if(u.type=="mcq"){const s=document.createElement("span");s.innerHTML=`${i+1}. <b>${esc(u.answer||"?")}</b>`;k.appendChild(s)}});pg.appendChild(k);y+=Math.ceil(L.filter(u=>u.type=="mcq").length/5)*6+4}
  for(let i=0;i<L.length;i++){const u=L[i];if(u.type=="mcq")continue;busyMsg(`Loading mark scheme ${i+1} of ${L.length}…`);if(u.ms_file)await place(u.ms_file,(i+1)+".",lab(u));else{if(y+14>CAP)np();label((i+1)+". "+lab(u)+"  [no mark scheme matched]")}}
- if(miss&&!await ui.confirm(miss+" image(s) could not be loaded (they are marked in the PDF). Make the PDF anyway?")){P.innerHTML="";return}
- await savePdf(P);P.innerHTML=""}
+ }
+ const last=o.ms&&(o.sep||!o.q)?["mark-scheme","Mark scheme"]:["questions",o.ms?"Questions and mark scheme":"Question paper"];
+ if(!await save(...last))return void(P.innerHTML="");
+ if(await spend("pdf",T.pdfN))pdfReady(files)}
 
 /* ---- put an entry card on the Hub home screen ---- */
 const signed=()=>who()!=="guest";
@@ -1188,6 +1203,7 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
 header.top{flex-wrap:nowrap;gap:8px}
 header.top .logo{flex:1 1 auto;min-width:0;text-align:left;white-space:nowrap}
 header.top .ghost{flex:none;white-space:nowrap}
+@media (max-width:540px){header.top:has(.who){flex-wrap:wrap}header.top:has(.who) .logo{flex-basis:100%}header.top:has(.who) #theme{margin-left:auto}}
 @media (max-width:480px){header.top .logo{font-size:21px}header.top .ghost{padding:6px 11px;font-size:13px}}
 .tk-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0 6px}
 .tk{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px;padding:12px 14px;background:var(--surface);border:1px solid var(--line);border-radius:14px;color:var(--ink)}
@@ -1198,5 +1214,69 @@ header.top .ghost{flex:none;white-space:nowrap}
 
 
 
+<style>
+#tools{margin:0 0 32px}#tools h2{font-size:26px;margin-bottom:12px}
+#tools>.tm-card{margin:0 0 12px}
+#fc{width:calc(100% - 32px);max-width:520px;max-height:90vh;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:22px}
+#fc::backdrop{background:rgba(10,15,30,.55)}
+#fc input,#fc textarea{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:4px 0}
+#fc .file{margin:8px 0;overflow-wrap:anywhere}
+#fc .flip{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:12px}
+</style>
+<script>
+(()=>{
+const A=document.getElementById("app");
+/* flashcards: decks are saved in this browser, one set per account */
+const who=()=>{try{return JSON.parse(localStorage.getItem("sh-session"))||"guest"}catch(e){return"guest"}};
+const read=k=>{try{return JSON.parse(localStorage.getItem(k))||{}}catch(e){return{}}};
+let decks=[],owner="",deck=null,queue=[],total=0,back=false;
+const put=(id,v)=>{const a=read("sh-tm");a[owner]={...a[owner],[id]:{...v,t:Date.now()}};try{localStorage.setItem("sh-tm",JSON.stringify(a))}catch(e){ui.alert("Couldn't save. This browser's storage is full or blocked.")}};
+const load=()=>{const u=read("sh-tm")[owner]||{};decks=Object.keys(u).filter(k=>k.startsWith("~fc-")&&!u[k].x).sort().map(k=>({id:k,n:u[k].n,c:u[k].c}));if(deck)deck=decks.find(k=>k.id===deck.id)||null};
+const keep=()=>{put(deck.id,{n:deck.n,c:deck.c});load()};
+const newId=()=>"~fc-"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+/* move decks made with the earlier, device-only version */
+const migrate=()=>{const old=read("sh-cards");if(!old[owner])return;old[owner].forEach(k=>put(newId(),{n:k.n,c:k.c}));delete old[owner];try{localStorage.setItem("sh-cards",JSON.stringify(old))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>"&#"+c.charCodeAt(0)+";");
+const fc=document.createElement("dialog");fc.id="fc";fc.setAttribute("aria-label","Flashcards");document.body.appendChild(fc);
+const btn=(a,t,alt,i)=>`<button type="button" class="btn${alt?" alt":""}" data-a="${a}"${i===undefined?"":` data-i="${i}"`}>${t}</button>`;
+/* share links carry the whole deck in the address, so no server is needed */
+const share=async()=>{const u=location.href.split("#")[0]+"#deck="+encodeURIComponent(JSON.stringify([deck.n,deck.c.map(c=>[c.q,c.a])]));
+try{await navigator.clipboard.writeText(u);ui.alert("Link copied. Anyone who opens it can add their own copy of this deck.")}catch(e){ui.prompt("Copy this link:",u)}};
+const openShared=async()=>{if(!location.hash.startsWith("#deck="))return;const h=location.hash.slice(6);history.replaceState(null,"",location.pathname+location.search);
+let n,c;try{[n,c]=JSON.parse(decodeURIComponent(h));n=String(n).slice(0,60);c=c.slice(0,500).map(x=>({q:String(x[0]),a:String(x[1])}))}catch(e){return ui.alert("That deck link is broken or incomplete.")}
+if(!await ui.confirm('Add the shared deck "'+n+'" ('+c.length+" cards) to your flashcards?"))return;
+owner=who();deck={id:newId(),n,c};keep();edit();fc.showModal()};
+const list=()=>{deck=null;load();fc.innerHTML=`<h2>Flashcards</h2>${decks.map((k,i)=>`<div class="file"><span><b>${esc(k.n)}</b> <span class="pill">${k.c.length} cards</span></span>${btn("open","Open",0,i)}</div>`).join("")||"<p>No decks yet. Name your first one below.</p>"}
+<form data-f="deck"><input name="n" maxlength="60" required placeholder="Deck name, e.g. Biology cells" aria-label="Deck name"><div class="row">${btn("close","Close",1)}<button class="btn">Create deck</button></div></form>`};
+const edit=()=>{fc.innerHTML=`<h2>${esc(deck.n)}</h2>
+<form data-f="card"><textarea name="q" rows="2" required placeholder="Front: question or term" aria-label="Front"></textarea><textarea name="a" rows="2" required placeholder="Back: answer" aria-label="Back"></textarea><div class="row"><button class="btn">Add card</button>${deck.c.length?btn("study","Study",0):""}</div></form>
+${deck.c.map((c,i)=>`<div class="file"><span><b>${esc(c.q)}</b><br>${esc(c.a)}</span>${btn("del","Remove",1,i)}</div>`).join("")}
+<div class="row">${deck.c.length?btn("share","Share",1):""}${btn("list","All decks",1)}${btn("drop","Delete deck",1)}</div>`};
+const study=()=>{if(!queue.length){fc.innerHTML=`<h2>Deck finished</h2><p>You got through all ${total} cards.</p><div class="row">${btn("study","Study again",0)}${btn("back","Back to deck",1)}</div>`;return}
+const c=queue[0];fc.innerHTML=`<p class="meta">${total-queue.length} of ${total} learned</p><button type="button" class="flip${back?" back":""}" data-a="flip" aria-live="polite">${esc(back?c.a:c.q)}</button>
+<div class="row">${back?btn("again","Study again",1)+btn("got","Got it",0):btn("flip","Show answer",0)}${btn("back","Stop",1)}</div>`;fc.querySelector(".flip").focus()};
+fc.addEventListener("submit",e=>{e.preventDefault();const f=e.target,v=n=>f.elements[n].value.trim();
+if(f.dataset.f=="deck"){if(!v("n"))return;deck={id:newId(),n:v("n"),c:[]}}else{load();if(!deck)return list();if(!v("q")||!v("a"))return;deck.c.push({q:v("q"),a:v("a")})}
+keep();edit();fc.querySelector("textarea").focus()});
+fc.addEventListener("click",async e=>{const b=e.target.closest("[data-a]");if(!b)return;const a=b.dataset.a,i=+b.dataset.i;
+if(a=="close")fc.close();else if(a=="list")list();else if(a=="back")edit();
+else if(a=="open"){deck=decks[i];edit()}
+else if(a=="share")share();
+else if(a=="del"){load();if(!deck)return list();deck.c.splice(i,1);keep();edit()}
+else if(a=="drop"){if(await ui.confirm("Delete this deck and all its cards?")){put(deck.id,{x:1});list()}}
+else if(a=="study"){queue=deck.c.map(c=>[Math.random(),c]).sort((x,y)=>x[0]-y[0]).map(x=>x[1]);total=queue.length;back=false;study()}
+else if(a=="flip"){back=!back;study()}
+else{const c=queue.shift();if(a=="again")queue.push(c);back=false;study()}});
+/* Study tools section on the home page (redrawn often, so watch for it) */
+const card=(id,name,text,open)=>{const s=document.createElement("section");s.id=id;s.className="tm-card";
+s.innerHTML=`<div><b>${name}</b><span class="d">${text}</span></div><button class="btn" type="button">Open</button>`;s.querySelector("button").onclick=open;return s};
+const add=()=>{const h=A.querySelector(".hero");if(!h)return;let t=document.getElementById("tools");
+if(!t){t=document.createElement("section");t.id="tools";t.innerHTML="<h2>Study tools</h2>";h.after(t);
+t.append(card("fc-entry","Flashcards","Make your own decks, share them and test yourself.",()=>{owner=who();deck=null;migrate();list();fc.showModal()}))}
+const m=document.getElementById("tm-entry");if(m&&m.parentNode!==t)t.querySelector("h2").after(m)};
+new MutationObserver(add).observe(A,{childList:true,subtree:true});add();
+addEventListener("hashchange",openShared);openShared();
+})();
+</script>
 </body>
 </html>
