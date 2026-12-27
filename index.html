@@ -290,8 +290,11 @@ const local=k=>norm(Object.assign({},ld("sh-data",{})[k],{tm:ld("sh-tm",{})[k]})
 const store=(name,k,v)=>{const a=ld(name,{});if(v===undefined)delete a[k];else a[k]=v;sv(name,a)};
 const write=(k,d)=>{const{tm,...rest}=norm(d);store("sh-data",k,rest);store("sh-tm",k,tm)};
 let busy=null,last=0,bad=false;
+/* LOCAL TEST SIGN-IN: only runs from a file on your computer or localhost */
+const TEST=location.protocol==="file:"||["localhost","127.0.0.1"].includes(location.hostname);
+if(TEST){store(UK,"tester",{name:"tester",token:"local-test",plan:"dev"});sv(SK,"tester")}
 const mark=()=>{const w=acct.querySelector(".who");if(!w)return;const k=ld(SK,null),n=ld(UK,{})[k].name;w.textContent=(bad?"⚠ ":"")+n;w.title=bad?"Not synced yet. Check your internet.":"Signed in and synced as "+n};
-const run=async()=>{const k=ld(SK,null),u=ld(UK,{})[k];if(!u||!u.token)return;
+const run=async()=>{const k=ld(SK,null),u=ld(UK,{})[k];if(!u||!u.token||(TEST&&u.token==="local-test"))return;
 const q={user:k,token:u.token};
 try{let r=await api({...q,action:"pull"});
 for(let i=0;i<4;i++){
@@ -305,6 +308,7 @@ bad=false;last=Date.now();mark();return}
 throw 0}catch(e){bad=true;last=Date.now();mark()}};
 /* plan and token balances live on the server */
 window.tokenCall=async spend=>{const k=ld(SK,null),u=ld(UK,{})[k];if(!u||!u.token)throw 0;
+if(TEST&&u.token==="local-test")return{ok:true,plan:"dev"};
 const r=await api({action:"tokens",user:k,token:u.token,spend});if(!r.plan)throw 0;
 const me=ld(UK,{})[k];if(me)store(UK,k,{...me,plan:r.plan,tk:{pdf:r.pdf,set:r.set}});return r};
 window.redeem=async code=>{const k=ld(SK,null),u=ld(UK,{})[k];if(!u||!u.token)return ui.alert("Sign in first.");
@@ -989,7 +993,8 @@ function pdfReady(blob,name){document.getElementById("tm-ready")?.remove();const
  if(!can)d.querySelector("[data-s]").textContent="Open / print";
  d.onclick=e=>{if(e.target.dataset.s!==undefined){if(can)navigator.share({files:[f]}).catch(()=>{});else window.open(u)}if(e.target.dataset.x!==undefined){d.remove();URL.revokeObjectURL(u)}};
  document.body.appendChild(d)}
-async function printPdf(L){if(await over("pdf",L))return;T.pdfN=costAll(L);try{await makePdf(L)}catch(e){ui.alert("Couldn't make the PDF. Please try again.")}finally{document.getElementById("tm-busy")?.remove()}}
+let makingPdf=false;
+async function printPdf(L){if(makingPdf)return;makingPdf=true;try{if(await over("pdf",L))return;T.pdfN=costAll(L);await makePdf(L)}catch(e){ui.alert("Couldn't make the PDF. Please try again.")}finally{makingPdf=false;document.getElementById("tm-busy")?.remove()}}
 async function makePdf(L){if(L.length>BIG&&!await ui.confirm("A PDF of "+L.length+" questions can take a long time and may freeze your browser, especially on a phone. Make it anyway?"))return;const P=document.getElementById("tm-print");P.innerHTML="";
  /* CAP = usable page height in mm; fits both A4 and US Letter */
  const CAP=250,WMM=188,HEAD=5,GAP=5;let pg=null,y=0,miss=0;
