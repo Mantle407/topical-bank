@@ -1284,5 +1284,49 @@ new MutationObserver(add).observe(A,{childList:true,subtree:true});add();
 addEventListener("hashchange",openShared);openShared();
 })();
 </script>
+<style>
+#online{margin-left:auto;margin-right:8px;font:600 13px system-ui;color:var(--muted);background:none;border:0;padding:6px 0;white-space:nowrap}
+#online::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#22a35a;margin-right:5px}
+button#online{cursor:pointer;text-decoration:underline}
+#online~#acct{margin-left:0}
+#online-dlg{width:min(560px,calc(100% - 24px));background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:18px}
+#online-dlg table{width:100%;border-collapse:collapse;margin:0 0 14px}
+#online-dlg th,#online-dlg td{text-align:left;padding:8px 8px 8px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+</style>
+<script>
+(()=>{
+const URL_="https://script.google.com/macros/s/AKfycbyeeHaqYUFgJpWFysj_1bL0OhPgQidIrvwp_oxtEHh0xgNy_ZJBgPBgwXUrtNSFVW522w/exec",ADMIN="Mantle407";
+if(location.protocol==="file:"||["localhost","127.0.0.1"].includes(location.hostname))return;
+const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
+let sid="";try{sid=sessionStorage.getItem("sh-visit")}catch(e){}
+if(!sid){sid=Date.now().toString(36)+Math.random().toString(36).slice(2,10);try{sessionStorage.setItem("sh-visit",sid)}catch(e){}}
+const who=()=>{const k=read("sh-session",null),u=k&&read("sh-users",{})[k];return u&&u.token?{user:k,token:u.token}:{}};
+const page=()=>{let p="Home";
+const d=[...document.querySelectorAll("dialog[open]")].find(x=>x.id!=="online-dlg");
+const h=(d||document.getElementById("app")).querySelector("h1,h2,h3");
+if(window.tmActive&&window.tmActive())p="Practice session";
+else if(h&&(d||!h.closest(".hero")))p=h.textContent.trim();
+else if(location.hash==="#topical")p="Topical practice";
+else{const s=document.querySelector("#app details[open] summary span");if(s)p="Files: "+s.textContent}
+return p+(document.hidden?" (tab in background)":"")};
+let el=null,dlg=null,list=[];
+const draw=()=>{if(!dlg||!dlg.open)return;const body=dlg.querySelector("tbody");body.textContent="";
+list.forEach(v=>{const tr=body.insertRow();[v.name,v.page,v.mins<1?"Under 1 min":v.mins+" min"].forEach(t=>tr.insertCell().textContent=t)})};
+const open=()=>{if(!dlg){dlg=document.createElement("dialog");dlg.id="online-dlg";
+dlg.innerHTML='<h3 style="margin-top:0">Online now</h3><table><thead><tr><th>Who</th><th>Doing</th><th>Time on site</th></tr></thead><tbody></tbody></table><form method="dialog"><button class="btn alt">Close</button></form>';
+document.body.append(dlg)}dlg.showModal();draw();ping()};
+const show=(n,admin)=>{const tag=admin?"BUTTON":"SPAN";
+if(!el||el.tagName!==tag){if(el)el.remove();el=document.createElement(tag);el.id="online";if(admin){el.type="button";el.onclick=open}
+document.querySelector("header.top .logo").after(el)}
+el.textContent=n+" online"};
+const ping=async()=>{try{const q=who();
+const r=await(await fetch(URL_,{method:"POST",body:JSON.stringify({action:"here",sid,page:page().slice(0,60),...q})})).json();
+if(!r.count)return;const admin=q.user===ADMIN&&!!r.list&&who().user===ADMIN;
+list=admin?r.list:[];if(!admin&&dlg)dlg.close();show(r.count,admin);draw()}catch(e){}};
+document.addEventListener("sh-auth",ping);
+setInterval(ping,60000);ping();
+const f=document.querySelector("footer");if(f)f.append(document.createElement("br"),"We record which pages are open, for how long, and your username if signed in.");
+})();
+</script>
 </body>
 </html>
