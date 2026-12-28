@@ -270,7 +270,7 @@ const ON=SYNC_URL.startsWith("https://");
 const GOOGLE_CLIENT_ID="1079646543697-33vdddr4iod3pgl2sfic66got340v34m.apps.googleusercontent.com";
 let gcred="";
 const api=async q=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),30000);
-try{const r=await fetch(SYNC_URL,{method:"POST",body:JSON.stringify(window.shDev&&window.shDev.user===q.user?{...q,dev:window.shDev.key}:q),signal:c.signal});return await r.json()}finally{clearTimeout(t)}};
+try{const r=await fetch(SYNC_URL,{method:"POST",body:JSON.stringify(q),signal:c.signal});return await r.json()}finally{clearTimeout(t)}};
 const norm=d=>{d=d||{};const t={},all=d.tm||{};
 Object.keys(all).sort().forEach(k=>t[k]=k.startsWith("~h")&&all[k].x?{x:1,t:all[k].t}:all[k]);const k=d.streak||{};
 return{saved:d.saved||[],done:d.done||[],recent:d.recent||[],notes:d.notes||"",streak:{last:k.last||"",n:k.n||0},tm:t}};
@@ -1325,44 +1325,12 @@ if(!el||el.tagName!==tag){if(el)el.remove();el=document.createElement(tag);el.id
 document.querySelector("header.top .logo").after(el)}
 el.textContent=n+" online"};
 const ping=async()=>{try{const q=who();
-const r=await(await fetch(URL_,{method:"POST",body:JSON.stringify({action:"here",sid,page:page().slice(0,60),...q,dev:window.shDev&&window.shDev.user===q.user?window.shDev.key:undefined})})).json();
-if(r.locked){window.shLock();return}
+const r=await(await fetch(URL_,{method:"POST",body:JSON.stringify({action:"here",sid,page:page().slice(0,60),...q})})).json();
 if(!r.count){if(el){el.remove();el=null}list=[];if(dlg)dlg.close();return}const admin=q.user===ADMIN&&!!r.list&&who().user===ADMIN;
 list=admin?r.list:[];if(!admin&&dlg)dlg.close();show(r.count,admin);draw()}catch(e){}};
-document.addEventListener("sh-auth",ping);document.addEventListener("sh-dev",ping);
+document.addEventListener("sh-auth",ping);
 setInterval(ping,60000);ping();
 const f=document.querySelector("footer");if(f)f.append(document.createElement("br"),"We record which pages are open, for how long, and your username if signed in.");
-})();
-</script>
-<script>
-/* developer access: the unlock is kept in memory only, so every reload or new tab asks again */
-(()=>{
-const DEVS=["Mantle407","Visionary"],URL_="https://script.google.com/macros/s/AKfycbyeeHaqYUFgJpWFysj_1bL0OhPgQidIrvwp_oxtEHh0xgNy_ZJBgPBgwXUrtNSFVW522w/exec";
-if(location.protocol==="file:"||["localhost","127.0.0.1"].includes(location.hostname))return;
-const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
-const who=()=>{const k=read("sh-session",null),u=k&&read("sh-users",{})[k];return u&&u.token?{user:k,token:u.token}:{}};
-let asked="",busy=false;
-const call=async o=>(await fetch(URL_,{method:"POST",body:JSON.stringify({action:"unlock",...who(),...o})})).json();
-const ask=m=>{const p=ui.prompt(m),i=[...document.querySelectorAll("dialog[open] input")].pop();if(i){i.type="password";i.autocomplete="off"}return p};
-const update=async()=>{try{await window.tokenCall()}catch(e){}window.refreshQuota?.();document.dispatchEvent(new Event("sh-dev"))};
-const button=()=>{const box=document.getElementById("acct"),user=who().user;document.getElementById("dev-btn")?.remove();
-if(!box||!DEVS.includes(user)||window.shDev?.user===user)return;
-const b=document.createElement("button");b.id="dev-btn";b.className="ghost";b.textContent="Developer";b.onclick=unlock;box.append(b)};
-const unlock=async()=>{const user=who().user;if(busy||!DEVS.includes(user))return;busy=true;
-try{const s=await call({});let code;
-if(s.need==="create"){code=await ask("Create a developer code (at least 6 characters):");if(code===null)return;
-if(await ask("Type the code again:")!==code)return void await ui.alert("The codes don't match. Press Developer to try again.")}
-else if(s.need==="enter"){code=await ask("Enter your developer code:");if(code===null)return}
-else throw 0;
-const r=await call({code});
-if(r.dev&&who().user===user){window.shDev={user,key:r.dev};await update()}
-else await ui.alert({wrong:"Wrong code.",wait:"Too many tries. Wait 15 minutes.",short:"Use at least 6 characters."}[r.error]||"Couldn't unlock. Try again.")}
-catch(e){await ui.alert("Couldn't reach the server. Press Developer to try again.")}
-finally{busy=false;button()}};
-window.shLock=()=>{window.shDev=null;button();update()};
-const check=()=>{const user=who().user||"";if(window.shDev&&window.shDev.user!==user)window.shDev=null;
-button();if(user===asked)return;asked=user;if(DEVS.includes(user)){update();unlock()}};
-document.addEventListener("sh-auth",check);check();
 })();
 </script>
 </body>
