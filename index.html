@@ -359,9 +359,9 @@ const gmailOf=t=>{try{return JSON.parse(atob(t.split(".")[1].replace(/-/g,"+").r
 const GERR={bad:"The server is still running the old script. Redeploy it as a new version.",server:"The server script crashed. Run authorize in Apps Script, allow access, then try again.",google:"Press the Google button to choose your Gmail again.",gmail:"Only @gmail.com addresses are accepted.",used:"That Gmail already has an account. Sign in instead.",cooldown:"That Gmail's account was just deleted. Try again in 24 hours.",nouser:"No account uses that Gmail yet. Choose Create account."};
 const onGoogle=async res=>{err("");const mail=gmailOf(res.credential);if(!mail.endsWith("@gmail.com"))return err(GERR.gmail);
 if(mode=="up"){gcred=res.credential;g("au-gm").textContent="Gmail: "+mail+". Now pick a username and password.";return}
-try{const r=await api({action:"glogin",google:res.credential});if(!r.token)return err(GERR[r.error]||"The server had a problem. Try again.");
+try{await wait("Signing in…",async()=>{const r=await api({action:"glogin",google:res.credential});if(!r.token)return err(GERR[r.error]||"The server had a problem. Try again.");
 store(UK,r.user,{name:r.user,token:r.token});if(!sv(SK,r.user))return err("Couldn't sign you in on this browser.");
-if(busy)await busy;await sync();hide();render();mark()}catch(e){err("Can't reach the server. Check your internet and try again.")}};
+if(busy)await busy;await sync();hide();render();mark()})}catch(e){err("Can't reach the server. Check your internet and try again.")}};
 const drawGoogle=()=>{if(!GOOGLE_CLIENT_ID||!window.google?.accounts)return;google.accounts.id.initialize({client_id:GOOGLE_CLIENT_ID,callback:onGoogle});
 g("au-g").textContent="";google.accounts.id.renderButton(g("au-g"),{theme:"outline",size:"large",shape:"pill",logo_alignment:"center",width:Math.min(330,innerWidth-80),text:mode=="up"?"signup_with":"signin_with"})};
 if(GOOGLE_CLIENT_ID){const j=document.createElement("script");j.src="https://accounts.google.com/gsi/client";j.async=true;j.onload=drawGoogle;document.head.appendChild(j)}
@@ -394,6 +394,7 @@ if(!pw)return err("Enter your password.");
 if(!(window.crypto&&crypto.subtle))return err("Open the site over https to sign in.");
 if(mode=="up"&&GOOGLE_CLIENT_ID&&!gcred)return err("First choose your Gmail with the Google button.");
 const go=g("au-go");go.disabled=true;go.textContent="Please wait…";
+try{await wait(mode=="in"?"Signing in…":"Creating your account…",async()=>{
 try{
 const u=users[key],old=!!(u&&u.hash),mine=old&&u.hash===await hash(pw,u.salt);
 const q={user:key,pass:await hash(pw,"cambridgehub:"+key)};
@@ -406,6 +407,7 @@ store(UK,key,{name,token:r.token});
 if(!sv(SK,key))return err("Couldn't sign you in on this browser.");
 if(busy)await busy;await sync();hide();render();mark();
 }catch(e){err("Can't reach the server. Check your internet and try again.")}
+})}
 finally{go.disabled=false;go.textContent=mode=="in"?"Sign in":"Create account"}
 return}
 if(!name)return err("Enter a username.");
@@ -539,6 +541,8 @@ touch();enhance();
 @media print{@page{margin:11mm}html,html body.tm-printing,body.tm-printing #tm-print{background:#fff!important;background-image:none!important}body.tm-printing::before,body.tm-printing::after{display:none!important}body.tm-printing .wrap{display:none!important}body.tm-printing #tm-print{display:block!important}}
 
 .tm-tool{position:sticky;top:0;z-index:5;display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:8px 12px;margin:8px 0}
+.tm-tool{gap:6px}.tm-tool button{white-space:nowrap}
+@media(min-width:900px){.tm-tool{flex-wrap:nowrap;width:max-content;min-width:100%;margin-left:50%;transform:translateX(-50%);gap:5px;box-sizing:border-box}.tm-tool #tm-t{white-space:nowrap;margin-right:6px}.tm-tool button{padding-left:9px!important;padding-right:9px!important;font-size:14px}.tm-tool #tm-sizebox{position:absolute;top:calc(100% + 4px);right:0;width:340px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:6px 12px}}
 .tm-tool button{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:9px;padding:7px 12px;font-weight:600;min-height:38px;cursor:pointer}
 .tm-tool button[aria-pressed=true]{background:var(--brand);color:var(--brand-ink);border-color:var(--brand)}
 .tm-tool .c{width:34px;height:34px;border-radius:50%;padding:0}.tm-tool .c[aria-pressed=true]{outline:3px solid var(--hl)}
