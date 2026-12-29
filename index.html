@@ -321,7 +321,9 @@ throw 0}catch(e){bad=true;last=Date.now();mark()}};
 /* plan and token balances live on the server */
 window.tokenCall=async spend=>{const k=ld(SK,null),u=ld(UK,{})[k];if(!u||!u.token)throw 0;
 if(TEST&&u.token==="local-test")return{ok:true,plan:"dev"};
-const r=await api({action:"tokens",user:k,token:u.token,spend});if(!r.plan)throw 0;
+const q={action:"tokens",user:k,token:u.token,spend};let r;window.shWhy="";
+try{r=await api(q);if(r.error==="server")r=await api(q)}catch(e){window.shWhy="net";throw e}
+if(!r.plan){window.shWhy=r.error;throw 0}
 const me=ld(UK,{})[k];if(me)store(UK,k,{...me,plan:r.plan,tk:{pdf:r.pdf,set:r.set}});return r};
 window.redeem=async code=>{const k=ld(SK,null),u=ld(UK,{})[k];if(!u||!u.token)return ui.alert("Sign in first.");
 try{const r=await api({action:"redeem",user:k,token:u.token,code});
@@ -542,7 +544,7 @@ touch();enhance();
 
 .tm-tool{position:sticky;top:0;z-index:5;display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:8px 12px;margin:8px 0}
 .tm-tool{gap:6px}.tm-tool button{white-space:nowrap}
-@media(min-width:900px){.tm-tool{flex-wrap:nowrap;width:max-content;min-width:100%;margin-left:50%;transform:translateX(-50%);gap:5px;box-sizing:border-box}.tm-tool #tm-t{white-space:nowrap;margin-right:6px}.tm-tool button{padding-left:9px!important;padding-right:9px!important;font-size:14px}.tm-tool #tm-sizebox{position:absolute;top:calc(100% + 4px);right:0;width:340px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:6px 12px}}
+@media(min-width:900px){.tm-tool{flex-wrap:nowrap;width:min(1000px,calc(100vw - 24px));margin-left:calc(50% - min(500px,50vw - 12px));gap:5px;box-sizing:border-box}.tm-tool #tm-t{white-space:nowrap;margin-right:6px}.tm-tool button{padding-left:9px!important;padding-right:9px!important;font-size:14px}.tm-tool #tm-sizebox{position:absolute;top:calc(100% + 4px);right:0;width:340px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:6px 12px}}
 .tm-tool button{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:9px;padding:7px 12px;font-weight:600;min-height:38px;cursor:pointer}
 .tm-tool button[aria-pressed=true]{background:var(--brand);color:var(--brand-ink);border-color:var(--brand)}
 .tm-tool .c{width:34px;height:34px;border-radius:50%;padding:0}.tm-tool .c[aria-pressed=true]{outline:3px solid var(--hl)}
@@ -652,7 +654,7 @@ const refresh=async()=>{try{await window.tokenCall()}catch(e){}showQuota()};
 const showQuota=window.refreshQuota=()=>{const e=document.getElementById("tm-quota");if(e)e.innerHTML=quota()};
 setInterval(showQuota,15000);
 const short=(k,n)=>showPlans(`This ${k=="pdf"?"PDF":"practice session"} needs ${n} tokens and you have ${tokensLeft(k)}. Choose fewer questions, or wait: ${DAILY[k]} more arrive in ${resetIn()}.`);
-const offline=()=>ui.alert("Couldn't check your tokens. Check your internet, or sign out and in again.");
+const offline=()=>ui.alert({auth:"Your sign-in has expired. Sign out, then sign in again.",server:"The server had a problem, so your tokens couldn't be checked. Wait a moment and try again.",net:"Couldn't reach the server. Check your internet and try again."}[window.shWhy]||"Couldn't check your tokens. Sign out and in again.");
 const over=async(k,L)=>{try{await window.tokenCall()}catch(e){offline();return true}
 const n=costAll(L);if(!limited()||n<=tokensLeft(k))return false;short(k,n);return true};
 /* the server checks and takes the tokens in one step */
