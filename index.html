@@ -651,7 +651,11 @@ const revise=()=>{const M=mine(),w=M.filter(wrong).length,f=M.filter(flagged).le
  return `<section class="tm-s"><div class="tm-sh">Revise</div><div class="tm-chips"><button class="btn alt" data-rv="wrong" ${w?"":"disabled"}>Redo my mistakes (${w})</button><button class="btn alt" data-rv="flag" ${f?"":"disabled"}>★ Flagged questions (${f})</button></div><p class="sub" style="margin-top:8px">Up to 20 questions at a time.</p>
  <div class="tm-cl">Weakest topics</div>${W.map(x=>`<div class="tm-t"><span>${x.c} ${esc(T.bank.topics[x.c])}<br><small class="sub">${x.n} question${x.n==1?"":"s"} done</small></span><span class="n"><b>${x.pc}%</b></span><button class="ghost sm" data-wk="${x.c}">Practise</button></div>`).join("")||`<p class="sub">Finish a practice set to see your scores by topic.</p>`}</section>`};
 const T={code:null,bank:null,loading:false,err:"",topics:new Set(),papers:new Set(),cnt:{},tm:"none",cu:"30",shuffle:true,unseen:false,list:[],res:{},ans:{},str:{},pads:{},typed:{},fin:false,left:0,iv:null,warn:false,rid:null,start:0,end:0,active:false};
-const DR={on:false,tool:"pen",col:"#1a1a1a",last:null};
+const DR={on:false,tool:"pen",col:"#1a1a1a",size:2.4,last:null};
+try{const n=+localStorage.getItem("sh-pen-size");if(n>=1&&n<=14)DR.size=n}catch(e){}
+document.addEventListener("input",e=>{if(e.target.id!=="tm-size")return;DR.size=+e.target.value;
+ const dot=document.getElementById("tm-dot");dot.style.width=dot.style.height=DR.size+"px";
+ try{localStorage.setItem("sh-pen-size",DR.size)}catch(x){}});
 const url=f=>TM_BASE+"bank_"+T.code+"/"+f;
 const mount=keep=>{A.innerHTML="";const d=document.createElement("div");d.className="tm";A.appendChild(d);if(!keep)scrollTo(0,0);return d};
 const lab=u=>`${u.season} ${u.year} · Paper ${u.paper}${u.variant} · Q${u.qnum}${u.parts&&u.parts.length?" "+u.parts.join(", "):""}`;
@@ -693,7 +697,7 @@ async function loadBank(c){T.pick=new Set();T.code=c;T.bank=banks[c]||null;T.err
   T.loading=false}
  setup()}
 
-async function start(L){if(!await spend("set",costAll(L)))return;T.list=L;T.res={};T.ans={};T.str={};T.pads={};T.typed={};T.fin=false;T.warn=false;T.rid=null;T.spent={};T.cur=null;practice()}
+async function start(L){if(!await spend("set",costAll(L)))return;T.list=L;T.res={};T.ans={};T.str={};T.pads={};T.typed={};T.fin=false;T.warn=false;T.rid=null;T.spent={};T.cur=null;T.slot=null;practice()}
 function startRevision(kind,topic){const M=mine(),P=prog();let L;
  if(topic){const rank=u=>!done(u)?0:wrong(u)?1:2;L=order(M.filter(u=>u.tags.includes(topic)),Infinity).sort((a,b)=>rank(a)-rank(b)).slice(0,10)}
  else{const key=u=>kind=="flag"?"*"+u.id:u.id;L=M.filter(kind=="flag"?flagged:wrong).sort((a,b)=>P[key(a)].t-P[key(b)].t).slice(0,20)}
@@ -731,9 +735,35 @@ document.addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey||e.altKey||e.tar
  else if(k=="f"){T.cur=i;q.querySelector("[data-flag]").click()}
  else if(k.startsWith("arrow")){const n=Q[i+(k=="arrowright"||k=="arrowdown"?1:-1)];e.preventDefault();if(n){T.cur=Q.indexOf(n);n.scrollIntoView({block:"start"});scrollBy(0,-70)}}});
 
+/* save and finish later (untimed only): one saved session, stored with the synced account data */
+const saved=()=>{const v=prog()["~r"];return v&&!v.x?v:null};
+const dropSaved=()=>{const v=saved();if(v&&T.slot===v.k)setp("~r",{x:1,t:Date.now()});T.slot=null};
+const savedBox=()=>{const v=saved();return v&&SUBJ[v.code]?`<div class="tm-sum" style="margin-bottom:14px"><b>Saved session:</b> ${esc(SUBJ[v.code].n)}, ${v.ids.length} questions, saved ${esc(new Date(v.t).toLocaleString())}.<br><button class="btn" id="tm-resume">Resume</button></div>`:""};
+async function saveLater(){if(T.tm!="none"||T.fin)return;const old=saved();
+ if(old&&old.k!==T.slot&&!await ui.confirm("You already have a saved session. Replace it with this one?"))return;
+ if(T.fin||!T.active)return;
+ const k=T.slot||"r"+Date.now(),t=Date.now();
+ const str=JSON.parse(JSON.stringify(T.str,(n,v)=>typeof v=="number"?Math.round(v*1e4)/1e4:v));
+ const v={t,k,code:T.code,ids:T.list.map(u=>u.id),kind:T.kind||"",topics:[...T.topics],papers:[...T.papers],cnt:T.cnt,el:Math.round((t-T.start)/1000),ans:T.ans,res:T.res,typed:T.typed,pads:T.pads,spent:T.spent,str};
+ if(JSON.stringify(v).length>5e5){ui.alert("There's too much drawing to save. Undo some of it and try again.");return}
+ try{setp("~r",v)}catch(e){}
+ if((prog()["~r"]||{}).t!==t){ui.alert("Couldn't save. This browser's storage is full or blocked.");return}
+ T.slot=k;stop();T.active=false;setup(true);ui.alert("Saved. Keep this page open for a few seconds so it can sync to your account.")}
+async function resume(){const v=saved();if(!v)return;
+ await loadBank(v.code);if(!T.bank){ui.alert("Couldn't load that subject. Check your connection and try again.");return}
+ const M=new Map(T.bank.units.map(u=>[u.id,u])),L=v.ids.map(i=>M.get(i)).filter(Boolean);
+ if(!L.length){ui.alert("Those questions are no longer in the bank.");return}
+ const copy=o=>JSON.parse(JSON.stringify(o||{}));
+ Object.assign(T,{list:L,tm:"none",kind:v.kind||undefined,topics:new Set(v.topics),papers:new Set(v.papers),cnt:copy(v.cnt),ans:copy(v.ans),res:copy(v.res),typed:copy(v.typed),pads:copy(v.pads),spent:copy(v.spent),str:copy(v.str),fin:false,warn:false,rid:null,cur:null,slot:v.k});
+ practice();T.start=Date.now()-v.el*1000;
+ A.querySelectorAll(".tm-q").forEach((q,i)=>{const id=T.list[i].id,n=q.querySelector(".tm-self input");
+  if(n&&T.res[id])n.value=T.res[id].s;
+  if((T.str[id+"|pad"]||[]).length)q.querySelector("[data-pad]").click();
+  if(T.typed[id])q.querySelector("[data-type]").click()})}
+document.addEventListener("click",e=>{if(e.target.id==="tm-resume")resume()});
 function setup(fresh){stop();T.active=false;if(!signed()){window.home();return}const y=scrollY,r=mount(!fresh),b=T.bank,cf=T.code?SUBJ[T.code].p:{},stg=T.code?SUBJ[T.code].st||"IGCSE":T.stage||"IGCSE";
  const grp=c=>c.split(".")[0];
- let h=`<div class="tm-top" style="display:flex;justify-content:space-between;align-items:center"><button class="ghost" id="tm-back">← Back</button><button class="ghost" id="tm-hist">🕘 History</button></div><h2>Topical Maker</h2><p class="sub">Practise past-paper questions by topic, with the mark scheme. Cropped from real papers, 2020 onwards.</p>
+ let h=`<div class="tm-top" style="display:flex;justify-content:space-between;align-items:center"><button class="ghost" id="tm-back">← Back</button><button class="ghost" id="tm-hist">🕘 History</button></div><h2>Topical Maker</h2>${savedBox()}<p class="sub">Practise past-paper questions by topic, with the mark scheme. Cropped from real papers, 2020 onwards.</p>
  <div id="tm-quota">${quota()}</div>
  <div class="tm-duo tm-duo1"><section class="tm-s"><div class="tm-sh"><span class="tm-n">1</span>Stage</div><div class="tm-chips">${STAGES.map(([n,on])=>`<button class="tm-chip" data-stg="${n}" aria-pressed="${n==stg}" ${on?"":"disabled"}>${n}${on?"":"<small>soon</small>"}</button>`).join("")}</div></section>
  <section class="tm-s"><div class="tm-sh"><span class="tm-n">2</span>Subject</div><div class="tm-chips">${Object.entries(SUBJ).filter(([c,o])=>(o.st||"IGCSE")==stg).map(([c,o])=>`<button class="tm-chip" aria-pressed="${T.code==c}" data-s="${c}">${o.n}</button>`).join("")}</div>
@@ -787,6 +817,10 @@ const status=()=>{const mc=T.list.filter(u=>u.type=="mcq"),ans=mc.filter(u=>T.an
 const tfmt=s=>String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");
 
 /* drawing */
+/* finger drawing: on by default only for phones, so a resting hand can't write on tablets and touch laptops */
+DR.finger=Math.min(screen.width,screen.height)<600;
+try{const f=localStorage.getItem("sh-finger");if(f!==null)DR.finger=f==="1"}catch(e){}
+let penAt=0;
 const getS=k=>T.str[k]||(T.str[k]=[]);
 function seg(cv,s,i){const x=cv.getContext("2d"),k=cv.width/600,W=cv.width;x.lineCap=x.lineJoin="round";x.lineWidth=s.w*k;x.strokeStyle=s.c||"#000";
  x.globalCompositeOperation=s.c?"source-over":"destination-out";x.beginPath();const a=s.p[Math.max(0,i)],b=s.p[i+1]||a;x.moveTo(a[0]*W,a[1]*W);x.lineTo(b[0]*W,b[1]*W);x.stroke()}
@@ -794,9 +828,14 @@ function initCv(cv){const key=cv.dataset.id+"|"+cv.dataset.k,st=getS(key);let cu
  const rd=()=>{const b=cv.getBoundingClientRect(),d=devicePixelRatio||1;cv.width=Math.max(1,Math.round(b.width*d));cv.height=Math.max(1,Math.round(b.height*d));
   st.forEach(s=>{if(s.p.length==1)seg(cv,s,0);else for(let i=0;i<s.p.length-1;i++)seg(cv,s,i)})};cv._rd=rd;
  const pt=e=>{const b=cv.getBoundingClientRect();return [(e.clientX-b.left)/b.width,(e.clientY-b.top)/b.width]};
- cv.onpointerdown=e=>{if(!DR.on)return;e.preventDefault();cv.setPointerCapture(e.pointerId);cur={c:DR.tool=="pen"?DR.col:null,w:DR.tool=="pen"?2.4:18,p:[pt(e)]};st.push(cur);DR.last=st;seg(cv,cur,0)};
- cv.onpointermove=e=>{if(!cur)return;cur.p.push(pt(e));seg(cv,cur,cur.p.length-2)};
- cv.onpointerup=cv.onpointercancel=()=>{cur=null};
+ let id=null,sy=null;
+ cv.onpointerdown=e=>{if(!DR.on)return;
+  if(e.pointerType=="touch"&&!DR.finger){if(!cur&&Date.now()-penAt>600)sy={id:e.pointerId,y:e.clientY};return}
+  if(e.pointerType=="pen"){penAt=Date.now();sy=null}else if(cur)return;
+  const sb=document.getElementById("tm-sizebox");if(sb)sb.hidden=true;e.preventDefault();cv.setPointerCapture(e.pointerId);id=e.pointerId;cur={c:DR.tool=="pen"?DR.col:null,w:DR.tool=="pen"?DR.size:18,p:[pt(e)]};st.push(cur);DR.last=st;seg(cv,cur,0)};
+ cv.onpointermove=e=>{if(sy&&e.pointerId==sy.id){scrollBy(0,sy.y-e.clientY);sy.y=e.clientY;return}
+  if(!cur||e.pointerId!=id)return;if(e.pointerType=="pen")penAt=Date.now();cur.p.push(pt(e));seg(cv,cur,cur.p.length-2)};
+ cv.onpointerup=cv.onpointercancel=e=>{if(sy&&e.pointerId==sy.id)sy=null;if(e.pointerId==id){cur=null;id=null}};
  new ResizeObserver(rd).observe(cv)}
 
 /* calculator: allowed subjects; maths only when every question is Paper 4 */
@@ -865,11 +904,11 @@ function practice(){stop();T.active=true;T.start=Date.now();T.warn=false;T.rid=n
   <textarea hidden data-nt maxlength="500" placeholder="Note to self, e.g. I forgot the limiting factor here">${esc(noteOf(u))}</textarea>
   <div class="tm-pad" hidden><canvas class="tm-dr" data-id="${u.id}" data-k="pad" style="aspect-ratio:1/${pd||.9}"></canvas><div class="tm-row"><button class="btn alt" data-more>+ More space</button></div></div>
   <textarea hidden data-ty placeholder="Type your answer or working here…">${esc(T.typed[u.id]||"")}</textarea></article>`};
- r.innerHTML=`<div class="tm-lock" id="tm-lock">🔒 Session in progress. It can't be paused. Finish every question, or press Quit to leave without a score.</div><h2>${esc(SUBJ[T.code].n)} practice</h2>
+ r.innerHTML=`<div class="tm-lock" id="tm-lock">🔒 Session in progress. ${T.tm=="none"?"Finish every question, press Save and finish later, or press Quit to leave without a score.":"It can't be paused. Finish every question, or press Quit to leave without a score."}</div><h2>${esc(SUBJ[T.code].n)} practice</h2>
  <div class="tm-tool"><span id="tm-t">${T.tm=="none"?"No timer":""}</span><button data-dr aria-pressed="${DR.on}">✍ Draw: ${DR.on?"On":"Off"}</button><button data-tool="pen" aria-pressed="${DR.tool=="pen"}">Pen</button><button data-tool="era" aria-pressed="${DR.tool=="era"}">Eraser</button>
- ${["#1a1a1a","#1f4fe0","#d62d20"].map(c=>`<button class="c" data-col="${c}" style="background:${c}" aria-pressed="${DR.col==c}" aria-label="colour"></button>`).join("")}<button data-undo>Undo</button><button id="tm-hide"></button></div>
+ ${["#1a1a1a","#1f4fe0","#d62d20"].map(c=>`<button class="c" data-col="${c}" style="background:${c}" aria-pressed="${DR.col==c}" aria-label="colour"></button>`).join("")}<button data-undo>Undo</button><button data-finger aria-pressed="${DR.finger}">Finger: ${DR.finger?"On":"Off"}</button><button id="tm-hide"></button><div id="tm-sizebox" hidden style="flex-basis:100%"><label style="display:flex;align-items:center;gap:10px">Thickness <input id="tm-size" type="range" min="1" max="14" step="0.2" value="${DR.size}" style="flex:1;max-width:220px;min-height:36px"><span style="width:16px;display:grid;place-items:center"><i id="tm-dot" style="display:block;border-radius:50%;width:${DR.size}px;height:${DR.size}px;background:${DR.col}"></i></span></label></div></div>
  <style>.tm-notopics .tm-q .tm-tp{display:none}</style>
- <div id="tm-sumw"></div>`+T.list.map(card).join("")+`<div id="tm-warn"></div><div class="tm-bar"><span id="tm-sc">${status()}</span><span><button class="btn alt" id="tm-pdf2">Printable PDF</button> <button class="btn alt" id="tm-share">Share set</button> <button class="btn alt" id="tm-quit">Quit</button> <button class="btn" id="tm-fin">Finish</button><button class="btn" id="tm-ret" hidden>Return</button></span></div>`;
+ <div id="tm-sumw"></div>`+T.list.map(card).join("")+`<div id="tm-warn"></div><div class="tm-bar"><span id="tm-sc">${status()}</span><span><button class="btn alt" id="tm-pdf2">Printable PDF</button> <button class="btn alt" id="tm-share">Share set</button> ${T.tm=="none"?'<button class="btn alt" id="tm-later">Save and finish later</button> ':""}<button class="btn alt" id="tm-quit">Quit</button> <button class="btn" id="tm-fin">Finish</button><button class="btn" id="tm-ret" hidden>Return</button></span></div>`;
  /* hide topic names while answering; the choice is remembered on this device */
  const hb=document.getElementById("tm-hide"),showTopics=hide=>{r.classList.toggle("tm-notopics",hide);hb.textContent=hide?"Show topics":"Hide topics"};
  if(T.hideTp===undefined){try{T.hideTp=localStorage.getItem("tm-hide-topics")=="1"}catch(e){T.hideTp=false}}
@@ -906,7 +945,7 @@ function practice(){stop();T.active=true;T.start=Date.now();T.warn=false;T.rid=n
   L.forEach((u,i)=>{if(u.type!="mcq"||!E[u.id])return;const q=r.querySelector(`.tm-q[data-i="${i}"]`),b=document.createElement("button"),p=document.createElement("p");
    b.className="btn alt";b.textContent="Explain";b.style.marginTop="12px";p.textContent=E[u.id];p.hidden=true;
    b.onclick=e=>{e.stopPropagation();p.hidden=!p.hidden;b.textContent=p.hidden?"Explain":"Hide explanation"};q.querySelector(".tm-fb").after(b,p)})}).catch(()=>{})}
- function finish(auto){if(T.fin)return;addExplain();T.fin=true;T.auto=!!auto;stop();let s=0,m=0;
+ function finish(auto){if(T.fin)return;addExplain();T.fin=true;T.auto=!!auto;stop();dropSaved();const lb=document.getElementById("tm-later");if(lb)lb.hidden=true;let s=0,m=0;
   T.list.forEach((u,i)=>{if(u.type!="mcq")return;const ok=T.ans[u.id]&&T.ans[u.id]==u.answer;m++;if(ok)s++;T.res[u.id]={s:ok?1:0,m:1};if(T.ans[u.id])setp(u.id,{s:ok?1:0,m:1,a:1,t:Date.now()});
    const q=r.querySelector(`.tm-q[data-i="${i}"]`);q.querySelectorAll(".tm-ab button").forEach(b=>{b.disabled=true;if(u.answer&&b.dataset.l==u.answer)b.classList.add("ok");else if(b.dataset.l==T.ans[u.id])b.classList.add("no")});
    const fb=q.querySelector(".tm-fb");fb.className="tm-fb "+(ok?"ok":"no");fb.textContent=!u.answer?"No answer key was found.":ok?"✓ Correct":T.ans[u.id]?"✗ Wrong. The answer is "+u.answer:"Not answered. The answer is "+u.answer});
@@ -918,13 +957,15 @@ function practice(){stop();T.active=true;T.start=Date.now();T.warn=false;T.rid=n
   if(e.target.dataset.ty!==undefined){const u=T.list[+e.target.closest(".tm-q").dataset.i];T.typed[u.id]=e.target.value}};
  r.onclick=async e=>{const t=e.target.closest("button");if(!t)return;const d=t.dataset;
   if(t.id=="tm-ret"){stop();setup(true);return}
+  if(t.id=="tm-later"){saveLater();return}
   if(t.id=="tm-share"){share();return}
   if(t.id=="tm-pdf2"){printPdf(T.list);return}
-  if(t.id=="tm-quit"){if(!await ui.confirm("Quit this session? It won't be marked or added to your history. Written marks you've already saved are kept.")||T.fin)return;stop();T.active=false;setup(true);return}
+  if(t.id=="tm-quit"){if(!await ui.confirm("Quit this session? It won't be marked or added to your history. Written marks you've already saved are kept.")||T.fin)return;dropSaved();stop();T.active=false;setup(true);return}
   if(t.id=="tm-fin"){if(T.fin)return;const p=pend();if(p.m.length||p.w.length){T.warn=true;showWarn(true);return}if(!await ui.confirm("Finish and mark now?"))return;finish(false);return}
   if("dr" in d){DR.on=!DR.on;r.classList.toggle("drawing",DR.on);t.setAttribute("aria-pressed",DR.on);t.textContent="✍ Draw: "+(DR.on?"On":"Off");return}
-  if(d.tool){DR.tool=d.tool;r.querySelectorAll("[data-tool]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.tool==DR.tool));return}
-  if(d.col){DR.col=d.col;DR.tool="pen";r.querySelectorAll("[data-col]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.col==DR.col));r.querySelectorAll("[data-tool]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.tool=="pen"));return}
+  if("finger" in d){DR.finger=!DR.finger;try{localStorage.setItem("sh-finger",DR.finger?"1":"0")}catch(e){}t.setAttribute("aria-pressed",DR.finger);t.textContent="Finger: "+(DR.finger?"On":"Off");return}
+  if(d.tool){DR.tool=d.tool;document.getElementById("tm-sizebox").hidden=true;r.querySelectorAll("[data-tool]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.tool==DR.tool));return}
+  if(d.col){const box=document.getElementById("tm-sizebox");box.hidden=!box.hidden&&DR.col==d.col&&DR.tool=="pen";document.getElementById("tm-dot").style.background=d.col;DR.col=d.col;DR.tool="pen";r.querySelectorAll("[data-col]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.col==DR.col));r.querySelectorAll("[data-tool]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.tool=="pen"));return}
   if("undo" in d){if(DR.last)DR.last.pop();r.querySelectorAll("canvas.tm-dr").forEach(c=>c._rd&&c._rd());return}
   const q=t.closest(".tm-q");if(!q)return;const u=T.list[+q.dataset.i];
   if("flag" in d){setp("*"+u.id,flagged(u)?{x:1,t:Date.now()}:{f:1,t:Date.now()});t.outerHTML=flagBtn(u);return}
