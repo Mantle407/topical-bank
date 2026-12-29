@@ -269,7 +269,19 @@ const ON=SYNC_URL.startsWith("https://");
 /* ===== PASTE YOUR GOOGLE CLIENT ID between the quotes. Google sign-in stays off while this is empty ===== */
 const GOOGLE_CLIENT_ID="1079646543697-33vdddr4iod3pgl2sfic66got340v34m.apps.googleusercontent.com";
 let gcred="";
-const api=async q=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),30000);
+/* blocking popup while something is loading, so nothing else can be clicked */
+let waits=0,waitBox=null;
+const wait=async(msg,fn)=>{
+ if(!waitBox){waitBox=document.createElement("dialog");waitBox.style.cssText="border:1px solid var(--line);border-radius:14px;padding:22px 28px;background:var(--surface);color:var(--ink);font-weight:600;text-align:center";
+  waitBox.innerHTML='<style>@keyframes sh-spin{to{transform:rotate(360deg)}}</style><div style="width:30px;height:30px;margin:0 auto 10px;border-radius:50%;border:4px solid var(--line);border-top-color:var(--brand);animation:sh-spin .8s linear infinite"></div><div role="status"></div>';
+  waitBox.addEventListener("cancel",e=>e.preventDefault())}
+ waits++;waitBox.querySelector('[role="status"]').textContent=msg;
+ if(!waitBox.isConnected)document.body.appendChild(waitBox);if(!waitBox.open)waitBox.showModal();
+ try{return await fn()}finally{if(!--waits)waitBox.close()}};
+window.shWait=wait;
+const WAITS={login:"Signing in…",glogin:"Signing in…",signup:"Creating your account…",redeem:"Checking your code…",delete:"Deleting your account…"};
+const api=q=>{const msg=WAITS[q.action]||(q.spend&&"Preparing your questions…");return msg?wait(msg,()=>send(q)):send(q)};
+const send=async q=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),30000);
 try{const r=await fetch(SYNC_URL,{method:"POST",body:JSON.stringify(q),signal:c.signal});return await r.json()}finally{clearTimeout(t)}};
 const norm=d=>{d=d||{};const t={},all=d.tm||{};
 Object.keys(all).sort().forEach(k=>t[k]=k.startsWith("~h")&&all[k].x?{x:1,t:all[k].t}:all[k]);const k=d.streak||{};
@@ -317,7 +329,8 @@ if(r.plan){await window.tokenCall();window.refreshQuota?.();return ui.alert("Cod
 ui.alert({wrong:"That code isn't valid or has already been used.",wait:"Too many tries. Wait 15 minutes.",higher:"You're already on Ultra. Save this Pro code for later.",dev:"You already have everything."}[r.error]||"Couldn't redeem the code. Please try again.")}
 catch(e){ui.alert("Couldn't reach the server. Check your internet.")}};
 const sync=()=>busy||(busy=run().finally(()=>busy=null));
-const signOut=async()=>{if(ON){if(busy)await busy;await sync();const k=ld(SK,null),u=ld(UK,{})[k];if(u)store(UK,k,{name:u.name})}
+const signOut=()=>wait("Signing out…",signOut0);
+const signOut0=async()=>{if(ON){if(busy)await busy;await sync();const k=ld(SK,null),u=ld(UK,{})[k];if(u)store(UK,k,{name:u.name})}
 try{localStorage.removeItem(SK)}catch(e){}render()};
 /* delete account: nothing is removed here unless the server confirms it deleted the account */
 window.deleteAccount=async()=>{const k=ld(SK,null),u=ld(UK,{})[k];if(!u)return;
@@ -686,7 +699,8 @@ const secs=L=>{if(T.tm=="none")return 0;if(T.tm=="auto")return Math.ceil(L.reduc
  const m=T.tm=="custom"?+T.cu:+T.tm;return Math.max(1,m||1)*60};
 const stop=()=>{clearInterval(T.iv2);if(T.iv){clearInterval(T.iv);T.iv=null}};
 
-async function loadBank(c){T.pick=new Set();T.code=c;T.bank=banks[c]||null;T.err="";T.topics=new Set();T.open=new Set();T.off=new Set();T.ses="";T.hard=false;T.q="";{const cf=SUBJ[c].p;T.papers=new Set(Object.keys(cf));T.cnt={};Object.keys(cf).forEach(p=>T.cnt[p]=cf[p][2])}
+async function loadBank(c){if(banks[c])return loadBank0(c);return window.shWait("Loading questions…",()=>loadBank0(c))}
+async function loadBank0(c){T.pick=new Set();T.code=c;T.bank=banks[c]||null;T.err="";T.topics=new Set();T.open=new Set();T.off=new Set();T.ses="";T.hard=false;T.q="";{const cf=SUBJ[c].p;T.papers=new Set(Object.keys(cf));T.cnt={};Object.keys(cf).forEach(p=>T.cnt[p]=cf[p][2])}
  if(TM_BASE.includes("YOURNAME")){T.err="Topical Maker is not connected yet. Open Cambridge_Hub.html in Notepad, search for TM_BASE and replace the address with your GitHub Pages address.";return setup()}
  if(!T.bank){T.loading=true;setup();
   try{const r=await fetch(url("bank_"+c+".json"));if(!r.ok)throw 0;const B=await r.json();
@@ -1055,7 +1069,8 @@ function askPdf(){return new Promise(done=>{const d=document.createElement("div"
  document.body.appendChild(d);upd();d.querySelector("[data-go]").focus()})}
 let makingPdf=false;
 async function printPdf(L){if(makingPdf)return;makingPdf=true;try{const o=await askPdf();if(!o||await over("pdf",L))return;T.pdfN=costAll(L);await makePdf(L,o)}catch(e){ui.alert("Couldn't make the PDF. Please try again.")}finally{makingPdf=false;document.getElementById("tm-busy")?.remove()}}
-async function makePdf(L,o){if(L.length>BIG&&!await ui.confirm("A PDF of "+L.length+" questions can take a long time and may freeze your browser, especially on a phone. Make it anyway?"))return;const P=document.getElementById("tm-print");P.innerHTML="";
+async function makePdf(L,o){return window.shWait("Making your PDF…",()=>makePdf0(L,o))}
+async function makePdf0(L,o){if(L.length>BIG&&!await ui.confirm("A PDF of "+L.length+" questions can take a long time and may freeze your browser, especially on a phone. Make it anyway?"))return;const P=document.getElementById("tm-print");P.innerHTML="";
  /* CAP = usable page height in mm; fits both A4 and US Letter */
  const CAP=250,WMM=188,HEAD=5,GAP=5;let pg=null,y=0,miss=0;
  const np=()=>{pg=document.createElement("section");pg.className="pg";P.appendChild(pg);y=0};
