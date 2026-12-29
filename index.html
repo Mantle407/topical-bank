@@ -543,7 +543,7 @@ touch();enhance();
 @media print{@page{margin:11mm}html,html body.tm-printing,body.tm-printing #tm-print{background:#fff!important;background-image:none!important}body.tm-printing::before,body.tm-printing::after{display:none!important}body.tm-printing .wrap{display:none!important}body.tm-printing #tm-print{display:block!important}}
 
 .tm-tool{position:sticky;top:0;z-index:5;display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:8px 12px;margin:8px 0}
-.tm-tool{gap:6px}.tm-tool button{white-space:nowrap}
+.tm-tool{gap:6px}.tm-tool button{white-space:nowrap}.tm-tool button:disabled{opacity:.4;cursor:default}
 @media(min-width:900px){.tm-tool{flex-wrap:nowrap;width:min(1000px,calc(100vw - 24px));margin-left:calc(50% - min(500px,50vw - 12px));gap:5px;box-sizing:border-box}.tm-tool #tm-t{white-space:nowrap;margin-right:6px}.tm-tool button{padding-left:9px!important;padding-right:9px!important;font-size:14px}.tm-tool #tm-sizebox{position:absolute;top:calc(100% + 4px);right:0;width:340px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:6px 12px}}
 .tm-tool button{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:9px;padding:7px 12px;font-weight:600;min-height:38px;cursor:pointer}
 .tm-tool button[aria-pressed=true]{background:var(--brand);color:var(--brand-ink);border-color:var(--brand)}
@@ -934,7 +934,9 @@ function practice(){stop();T.active=true;T.start=Date.now();T.warn=false;T.rid=n
  if(T.hideTp===undefined){try{T.hideTp=localStorage.getItem("tm-hide-topics")=="1"}catch(e){T.hideTp=false}}
  showTopics(T.hideTp);
  hb.onclick=e=>{e.stopPropagation();T.hideTp=!T.hideTp;try{localStorage.setItem("tm-hide-topics",T.hideTp?"1":"0")}catch(x){}showTopics(T.hideTp)};
- addCalc(r);r.classList.toggle("drawing",DR.on);r.querySelectorAll("canvas.tm-dr").forEach(initCv);
+ /* drawing tools are greyed out while Draw is off */
+ const drawBtns=()=>{r.querySelectorAll(".tm-tool :is([data-tool],[data-col],[data-undo],[data-finger])").forEach(b=>b.disabled=!DR.on);if(!DR.on)document.getElementById("tm-sizebox").hidden=true};
+ drawBtns();addCalc(r);r.classList.toggle("drawing",DR.on);r.querySelectorAll("canvas.tm-dr").forEach(initCv);
  const upd=()=>{document.getElementById("tm-sc").textContent=status();if(T.warn&&!T.fin)showWarn(false)};
  const pend=()=>({m:T.list.filter(u=>u.type=="mcq"&&!T.ans[u.id]),w:T.list.filter(u=>u.type!="mcq"&&!T.res[u.id])});
  function toast(x){document.querySelectorAll(".tm-toast").forEach(e=>e.remove());const d=document.createElement("div");d.className="tm-toast";d.textContent=x;document.body.appendChild(d);setTimeout(()=>d.remove(),4200)}
@@ -982,7 +984,7 @@ function practice(){stop();T.active=true;T.start=Date.now();T.warn=false;T.rid=n
   if(t.id=="tm-pdf2"){printPdf(T.list);return}
   if(t.id=="tm-quit"){if(!await ui.confirm("Quit this session? It won't be marked or added to your history. Written marks you've already saved are kept.")||T.fin)return;dropSaved();stop();T.active=false;setup(true);return}
   if(t.id=="tm-fin"){if(T.fin)return;const p=pend();if(p.m.length||p.w.length){T.warn=true;showWarn(true);return}if(!await ui.confirm("Finish and mark now?"))return;finish(false);return}
-  if("dr" in d){DR.on=!DR.on;r.classList.toggle("drawing",DR.on);t.setAttribute("aria-pressed",DR.on);t.textContent="✍ Draw: "+(DR.on?"On":"Off");return}
+  if("dr" in d){DR.on=!DR.on;r.classList.toggle("drawing",DR.on);t.setAttribute("aria-pressed",DR.on);t.textContent="✍ Draw: "+(DR.on?"On":"Off");drawBtns();return}
   if("finger" in d){DR.finger=!DR.finger;try{localStorage.setItem("sh-finger",DR.finger?"1":"0")}catch(e){}t.setAttribute("aria-pressed",DR.finger);t.textContent="Finger: "+(DR.finger?"On":"Off");return}
   if(d.tool){DR.tool=d.tool;document.getElementById("tm-sizebox").hidden=true;r.querySelectorAll("[data-tool]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.tool==DR.tool));return}
   if(d.col){const box=document.getElementById("tm-sizebox");box.hidden=!box.hidden&&DR.col==d.col&&DR.tool=="pen";document.getElementById("tm-dot").style.background=d.col;DR.col=d.col;DR.tool="pen";r.querySelectorAll("[data-col]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.col==DR.col));r.querySelectorAll("[data-tool]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.tool=="pen"));return}
