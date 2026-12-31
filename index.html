@@ -1147,7 +1147,7 @@ async function makePdf0(L,o){if(L.length>BIG&&!await ui.confirm("A PDF of "+L.le
   const blob=await savePdf(P);P.innerHTML="";miss=0;if(!blob)return false;files.push({blob,name:slug+"-"+name+".pdf",label});return true};
  if(o.q){np();
  const hd=document.createElement("div");hd.className="lb";hd.style.cssText="height:auto;font-size:14pt;line-height:8mm";hd.textContent=`${SUBJ[T.code].n} topical questions · ${L.length} questions · ${L.reduce((a,u)=>a+u.marks,0)} marks`;pg.appendChild(hd);y+=9;
- for(let i=0;i<L.length;i++)busyMsg(`Loading question ${i+1} of ${L.length}…`),await place(L[i].q_file,"",lab(L[i]),i+1,L[i].paper==6||L[i].paper==4||((L[i].subject=="9701"||L[i].subject=="9702")&&L[i].type!="mcq"));
+ for(let i=0;i<L.length;i++)busyMsg(`Loading question ${i+1} of ${L.length}…`),await place(L[i].p_file||L[i].q_file,"",lab(L[i]),i+1,L[i].subject!="9709"&&(L[i].paper==6||L[i].paper==4||((L[i].subject=="9701"||L[i].subject=="9702")&&L[i].type!="mcq")));   /* p_file: A Level Maths with its answer lines */
  }
  if(o.q&&o.ms&&o.sep&&!await save("questions","Question paper"))return;
  if(o.ms){np();const h2=document.createElement("div");h2.className="lb";h2.style.cssText="height:auto;font-size:14pt;line-height:8mm";h2.textContent=o.q&&!o.sep?"Mark scheme":SUBJ[T.code].n+" mark scheme";pg.appendChild(h2);y+=9;
