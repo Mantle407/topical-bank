@@ -594,7 +594,9 @@ touch();enhance();
 (()=>{
 /* ===== EDIT THIS ONE LINE after GitHub Pages is set up (keep the slash at the end) ===== */
 const TM_BASE="https://mantle407.github.io/topical-bank/";
-/* subject code -> name. Each subject's bank lives in TM_BASE + "bank_<code>/" */
+/* banks kept on a second GitHub Pages site (each site may hold at most 1 GB); every other subject loads from TM_BASE */
+const TM_BASE2="https://mantle407.github.io/topical-bank-2/",TM_IN2=["9701","9702","9709"];
+/* subject code -> name. Each subject's bank lives in TM_BASE (or TM_BASE2 for TM_IN2) + "bank_<code>/" */
 /* subject -> name and its papers: [title, question-count choices, default count, "real exam" count] */
 const MC=["10","20","30","40","50","60"],W5=["5","10","15","20"],P6=["2","4","6"];
 const SUBJ={
@@ -676,7 +678,7 @@ try{const n=+localStorage.getItem("sh-pen-size");if(n>=1&&n<=14)DR.size=n}catch(
 document.addEventListener("input",e=>{if(e.target.id!=="tm-size")return;DR.size=+e.target.value;
  const dot=document.getElementById("tm-dot");dot.style.width=dot.style.height=DR.size+"px";
  try{localStorage.setItem("sh-pen-size",DR.size)}catch(x){}});
-const url=f=>TM_BASE+"bank_"+T.code+"/"+f;
+const url=f=>(TM_IN2.includes(T.code)?TM_BASE2:TM_BASE)+"bank_"+T.code+"/"+f;
 const mount=keep=>{A.innerHTML="";const d=document.createElement("div");d.className="tm";A.appendChild(d);if(!keep)scrollTo(0,0);return d};
 const lab=u=>`${u.season} ${u.year} · Paper ${u.paper}${u.variant} · Q${u.qnum}${u.parts&&u.parts.length?" "+u.parts.join(", "):""}`;
 const uniq=L=>L.filter((u,i)=>!u.dup||L.findIndex(v=>v.dup===u.dup)===i);
