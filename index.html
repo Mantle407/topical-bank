@@ -927,7 +927,7 @@ const order0=L=>L.slice().sort((a,c)=>c.year-a.year||a.variant-c.variant||a.qnum
 
 function practice(){stop();T.active=true;T.start=Date.now();T.warn=false;T.rid=null;const r=mount();
  const card=(u,i)=>{const mc=u.type=="mcq",pd=T.pads[u.id];return `<article class="tm-q" data-i="${i}"><div class="tm-h"><b>${i+1}.</b><span class="pill">${esc(lab(u))}</span><span class="pill">${u.marks} mark${u.marks==1?"":"s"}</span>${u.tags.map(c=>`<span class="pill tm-tp">${c} ${esc(T.bank.topics[c]||"")}</span>`).join("")}${flagBtn(u)}</div>
-  <div class="tm-w"><img src="${url(u.q_file)}" loading="lazy" alt="Question ${i+1}"><canvas class="tm-dr" data-id="${u.id}" data-k="img"></canvas></div>
+  <div class="tm-w"><img src="${url(u.p_file||u.q_file)}" loading="lazy" alt="Question ${i+1}"><canvas class="tm-dr" data-id="${u.id}" data-k="img"></canvas></div>
   ${mc?`<div class="tm-ab">${"ABCD".split("").map(l=>`<button data-l="${l}" class="${T.ans[u.id]==l?"sel":""}">${l}</button>`).join("")}</div><div class="tm-fb"></div>`
   :`<button class="btn alt" data-ms style="margin-top:12px">Show mark scheme</button><div class="tm-ms" hidden>${u.ms_file?`<a href="${url(u.ms_file)}" target="_blank" rel="noopener"><img src="${url(u.ms_file)}" loading="lazy" alt="Mark scheme ${i+1}"></a>`:`<p class="sub">No mark scheme was matched for this one (${esc((u.ms_labels||[]).join(", ")||"no label")}). Check the original paper.</p>`}
   ${ticks(u)}<div class="tm-self">My marks <input type="number" min="0" max="${u.marks}" inputmode="numeric"> / ${u.marks} <button class="btn" data-sv>Save</button><span class="sub"></span></div></div>`}
