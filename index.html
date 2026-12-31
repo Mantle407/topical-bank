@@ -607,7 +607,7 @@ const SUBJ={
 "0455":{n:"Economics",p:{"1":["Paper 1 · Multiple choice",["10","20","30"],"30","30"],"2":["Paper 2 · Structured",W5,"10"]}},
 "9701":{n:"Chemistry (AS)",st:"AS/A-Level",p:{"1":["Paper 1 · Multiple choice",MC,"40","40"],"2":["Paper 2 · AS structured",W5,"10"]}},
 "9702":{n:"Physics (AS)",st:"AS/A-Level",p:{"1":["Paper 1 · Multiple choice",MC,"40","40"],"2":["Paper 2 · AS structured",W5,"10"]}},
-"9709":{n:"Mathematics",st:"AS/A-Level",p:{"1":["Paper 1 · Pure Mathematics 1",W5,"10"],"4":["Paper 4 · Mechanics",W5,"5"]}}};
+"9709":{n:"Mathematics (AS)",st:"AS/A-Level",p:{"1":["Paper 1 · Pure Mathematics 1",W5,"10"],"4":["Paper 4 · Mechanics",W5,"5"]}}};
 const A=document.getElementById("app");
 const ld=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}};
 const sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
@@ -841,7 +841,15 @@ const tfmt=s=>String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart
 /* finger drawing: on by default only for phones, so a resting hand can't write on tablets and touch laptops */
 DR.finger=Math.min(screen.width,screen.height)<600;
 try{const f=localStorage.getItem("sh-finger");if(f!==null)DR.finger=f==="1"}catch(e){}
-let penAt=0;
+let penAt=0,sy=null,nT=0;
+/* palm rejection (Finger: Off): a touch only scrolls after a clear vertical swipe, never while or just after the pen
+   is near the screen (hovering or writing), never with two touches down, and never for a large contact like a palm */
+const PEN_GAP=1500,SWIPE=16;
+const penNear=()=>Date.now()-penAt<PEN_GAP;
+const palm=e=>e.width>1&&(e.width>=32||e.height>=32);
+["pointerdown","pointermove"].forEach(n=>document.addEventListener(n,e=>{if(e.pointerType=="pen"){penAt=Date.now();if(sy)sy.dead=true}},true));
+document.addEventListener("pointerdown",e=>{if(e.pointerType!="touch")return;if(e.isPrimary)nT=0;if(++nT>1&&sy)sy.dead=true},true);   /* the primary touch means no other finger is down */
+["pointerup","pointercancel"].forEach(n=>document.addEventListener(n,e=>{if(e.pointerType=="touch")nT=Math.max(0,nT-1);if(sy&&e.pointerId==sy.id)sy=null},true));
 const getS=k=>T.str[k]||(T.str[k]=[]);
 function seg(cv,s,i){const x=cv.getContext("2d"),k=cv.width/600,W=cv.width;x.lineCap=x.lineJoin="round";x.lineWidth=s.w*k;x.strokeStyle=s.c||"#000";
  x.globalCompositeOperation=s.c?"source-over":"destination-out";x.beginPath();const a=s.p[Math.max(0,i)],b=s.p[i+1]||a;x.moveTo(a[0]*W,a[1]*W);x.lineTo(b[0]*W,b[1]*W);x.stroke()}
@@ -849,14 +857,16 @@ function initCv(cv){const key=cv.dataset.id+"|"+cv.dataset.k,st=getS(key);let cu
  const rd=()=>{const b=cv.getBoundingClientRect(),d=devicePixelRatio||1;cv.width=Math.max(1,Math.round(b.width*d));cv.height=Math.max(1,Math.round(b.height*d));
   st.forEach(s=>{if(s.p.length==1)seg(cv,s,0);else for(let i=0;i<s.p.length-1;i++)seg(cv,s,i)})};cv._rd=rd;
  const pt=e=>{const b=cv.getBoundingClientRect();return [(e.clientX-b.left)/b.width,(e.clientY-b.top)/b.width]};
- let id=null,sy=null;
+ let id=null;
  cv.onpointerdown=e=>{if(!DR.on)return;
-  if(e.pointerType=="touch"&&!DR.finger){if(!cur&&Date.now()-penAt>600)sy={id:e.pointerId,y:e.clientY};return}
-  if(e.pointerType=="pen"){penAt=Date.now();sy=null}else if(cur)return;
+  if(e.pointerType=="touch"&&!DR.finger){if(!sy||sy.dead)sy={id:e.pointerId,x0:e.clientX,y0:e.clientY,y:e.clientY,go:false,dead:!!cur||penNear()||palm(e)||nT>1};return}
+  if(e.pointerType=="pen"){penAt=Date.now();if(sy)sy.dead=true}else if(cur)return;
   const sb=document.getElementById("tm-sizebox");if(sb)sb.hidden=true;e.preventDefault();cv.setPointerCapture(e.pointerId);id=e.pointerId;cur={c:DR.tool=="pen"?DR.col:null,w:DR.tool=="pen"?DR.size:18,p:[pt(e)]};st.push(cur);DR.last=st;seg(cv,cur,0)};
- cv.onpointermove=e=>{if(sy&&e.pointerId==sy.id){scrollBy(0,sy.y-e.clientY);sy.y=e.clientY;return}
+ cv.onpointermove=e=>{if(sy&&e.pointerId==sy.id){if(sy.dead||palm(e)){sy.dead=true;return}
+   if(!sy.go){const dx=Math.abs(e.clientX-sy.x0),dy=Math.abs(e.clientY-sy.y0);if(dy>=SWIPE&&dy>dx*1.5)sy.go=true;else{if(dx>=SWIPE)sy.dead=true;return}}
+   scrollBy(0,sy.y-e.clientY);sy.y=e.clientY;return}
   if(!cur||e.pointerId!=id)return;if(e.pointerType=="pen")penAt=Date.now();cur.p.push(pt(e));seg(cv,cur,cur.p.length-2)};
- cv.onpointerup=cv.onpointercancel=e=>{if(sy&&e.pointerId==sy.id)sy=null;if(e.pointerId==id){cur=null;id=null}};
+ cv.onpointerup=cv.onpointercancel=e=>{if(e.pointerId==id){cur=null;id=null}};
  new ResizeObserver(rd).observe(cv)}
 
 /* calculator: allowed subjects; maths only when every question is Paper 4 */
