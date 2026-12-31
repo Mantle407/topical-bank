@@ -1087,7 +1087,7 @@ function askPdf(){return new Promise(done=>{const d=document.createElement("div"
  d.onkeydown=e=>{if(e.key=="Escape")end(null)};
  document.body.appendChild(d);upd();d.querySelector("[data-go]").focus()})}
 let makingPdf=false;
-async function printPdf(L){if(makingPdf)return;makingPdf=true;try{const o=await askPdf();if(!o||await over("pdf",L))return;T.pdfN=costAll(L);await makePdf(L,o)}catch(e){ui.alert("Couldn't make the PDF. Please try again.")}finally{makingPdf=false;document.getElementById("tm-busy")?.remove()}}
+async function printPdf(L){if(makingPdf)return;makingPdf=true;try{const o=await askPdf();if(!o)return;busyMsg("Making your PDF…");if(await over("pdf",L))return;T.pdfN=costAll(L);await makePdf(L,o)}catch(e){ui.alert("Couldn't make the PDF. Please try again.")}finally{makingPdf=false;document.getElementById("tm-busy")?.remove()}}
 async function makePdf(L,o){busyMsg("Making your PDF…");return makePdf0(L,o)}
 async function makePdf0(L,o){if(L.length>BIG&&!await ui.confirm("A PDF of "+L.length+" questions can take a long time and may freeze your browser, especially on a phone. Make it anyway?"))return;const P=document.getElementById("tm-print");P.innerHTML="";
  /* CAP = usable page height in mm; fits both A4 and US Letter */
