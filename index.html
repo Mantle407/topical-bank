@@ -606,7 +606,8 @@ const SUBJ={
 "0450":{n:"Business",p:{"1":["Paper 1 · Short answer & data response",W5,"10"],"2":["Paper 2 · Case study",W5,"10"]}},
 "0455":{n:"Economics",p:{"1":["Paper 1 · Multiple choice",["10","20","30"],"30","30"],"2":["Paper 2 · Structured",W5,"10"]}},
 "9701":{n:"Chemistry (AS)",st:"AS/A-Level",p:{"1":["Paper 1 · Multiple choice",MC,"40","40"],"2":["Paper 2 · AS structured",W5,"10"]}},
-"9702":{n:"Physics (AS)",st:"AS/A-Level",p:{"1":["Paper 1 · Multiple choice",MC,"40","40"],"2":["Paper 2 · AS structured",W5,"10"]}}};
+"9702":{n:"Physics (AS)",st:"AS/A-Level",p:{"1":["Paper 1 · Multiple choice",MC,"40","40"],"2":["Paper 2 · AS structured",W5,"10"]}},
+"9709":{n:"Mathematics",st:"AS/A-Level",p:{"1":["Paper 1 · Pure Mathematics 1",W5,"10"],"4":["Paper 4 · Mechanics",W5,"5"]}}};
 const A=document.getElementById("app");
 const ld=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch(e){return d}};
 const sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
@@ -738,7 +739,7 @@ async function openSet(x){let d;try{d=JSON.parse(unb64(String(x).trim().split("#
  if(!L.length||!await ui.confirm("Start this shared set of "+L.length+" questions?"+(L.length<d.i.length?" ("+(d.i.length-L.length)+" are no longer in the bank.)":"")))return;
  T.tm=String(d.tm||"none");T.cu=String(d.cu||"30");T.kind="Shared";T.topics=new Set(L.flatMap(u=>u.tags));T.papers=new Set(L.map(u=>String(u.paper)));start(L)}
 /* time per question */
-const pace=u=>u.subject=="9701"||u.subject=="9702"?(u.type=="mcq"?112.5:75*u.marks):u.type=="mcq"?67.5:u.paper==6||u.type=="whole"?90*u.marks:56.25*u.marks;
+const pace=u=>u.subject=="9709"?90*u.marks:u.subject=="9701"||u.subject=="9702"?(u.type=="mcq"?112.5:75*u.marks):u.type=="mcq"?67.5:u.paper==6||u.type=="whole"?90*u.marks:56.25*u.marks;
 const curQ=()=>{const Q=[...A.querySelectorAll(".tm-q")];if(!Q.length)return null;const seen=q=>{const b=q.getBoundingClientRect();return Math.max(0,Math.min(b.bottom,innerHeight)-Math.max(b.top,0))};
  if(Q[T.cur]&&seen(Q[T.cur])>80)return Q[T.cur];return Q.reduce((a,q)=>seen(q)>seen(a)?q:a)};
 const mmss=s=>Math.floor(s/60)+":"+String(Math.round(s)%60).padStart(2,"0");
@@ -860,7 +861,7 @@ function initCv(cv){const key=cv.dataset.id+"|"+cv.dataset.k,st=getS(key);let cu
 
 /* calculator: allowed subjects; maths only when every question is Paper 4 */
 const STAGES=[["IGCSE",true],["O-Level",false],["AS/A-Level",true],["GCSE",false]];
-const CALC=["0450","0455","0625","0610","0620","0580","9701","9702"];
+const CALC=["0450","0455","0625","0610","0620","0580","9701","9702","9709"];
 function calcEval(src,ans){const t=src.match(/\d*\.?\d+(E−?\d+)?\.?|asin|acos|atan|sin|cos|tan|log|ln|Ans|\S/g)||[];let i=0;
  const F={sin:x=>Math.sin(x*Math.PI/180),cos:x=>Math.cos(x*Math.PI/180),tan:x=>Math.tan(x*Math.PI/180),asin:x=>Math.asin(x)*180/Math.PI,acos:x=>Math.acos(x)*180/Math.PI,atan:x=>Math.atan(x)*180/Math.PI,log:Math.log10,ln:Math.log,"√":Math.sqrt};
  const starts=x=>x!==undefined&&(/^[\d.(π√]/.test(x)||x=="Ans"||x in F);
