@@ -643,9 +643,9 @@ const plan=()=>PLANS[account().plan]?account().plan:"base";
 const DAILY={get pdf(){return PLANS[plan()].pdf},get set(){return PLANS[plan()].set}};
 function showPlans(msg){document.getElementById("tm-plans")?.remove();const d=document.createElement("dialog"),now=plan();d.id="tm-plans";
  d.innerHTML=`<style>#tm-plans{width:calc(100% - 32px);max-width:720px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:20px}#tm-plans::backdrop{background:rgba(0,0,0,.55)}.pl-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:14px 0}.pl{display:flex;flex-direction:column;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px}.pl.on{border:2px solid var(--brand)}.pl h3,.pl p{margin:0}.pl ul{margin:0;padding-left:18px;flex:1}.pl-now{text-align:center;padding:10px;border-radius:10px;border:1px dashed var(--brand);color:var(--brand);font-weight:600;cursor:default;user-select:none}</style>
- <h2 style="margin:0">Choose your plan</h2>${msg?`<p>${esc(msg)}</p>`:""}<div class="pl-g">${Object.entries(PLANS).filter(([k])=>k!="dev"||now=="dev").map(([k,v])=>`<section class="pl ${k==now?"on":""}"><h3>${v.name}</h3><p>${k=="dev"?"Just for you":k=="base"?"Free":"30 days with a code"}</p><ul><li>${k=="dev"?"Unlimited":v.pdf} PDF tokens a day</li><li>${k=="dev"?"Unlimited":v.set} practice tokens a day</li><li>${k=="dev"?"Topical Maker and Mock Exams":k=="ultra"?"Unused tokens carry over with no limit":`Unused tokens build up for 3 days (up to ${3*v.pdf} PDF, ${3*v.set} practice), then stop growing until you're down to one day's worth or less`}</li></ul>${k==now?`<div class="pl-now">Your plan</div>`:""}</section>`).join("")}</div>
+ <h2 style="margin:0">Choose your plan</h2>${msg?`<p>${esc(msg)}</p>`:""}<div class="pl-g">${Object.entries(PLANS).filter(([k])=>k!="dev"||now=="dev").map(([k,v])=>`<section class="pl ${k==now?"on":""}"><h3>${v.name}</h3><p>${k=="dev"?"Just for you":k=="base"?"Free":"30 days with a code"}</p><ul><li>${k=="dev"?"Unlimited":v.pdf} PDF tokens a day</li><li>${k=="dev"?"Unlimited":v.set} practice tokens a day</li><li>${k=="dev"?"Topical Maker and Practice Past Papers":k=="ultra"?"Unused tokens carry over with no limit":`Unused tokens build up for 3 days (up to ${3*v.pdf} PDF, ${3*v.set} practice), then stop growing until you're down to one day's worth or less`}</li></ul>${k==now?`<div class="pl-now">Your plan</div>`:""}</section>`).join("")}</div>
  ${now=="dev"?"":`<div style="display:flex;gap:8px;flex-wrap:wrap"><input class="tm-in" id="pl-code" maxlength="10" placeholder="Enter your code" aria-label="Redeem code"><button class="btn" data-redeem>Redeem</button></div>`}
- <p class="sub">Tokens are shared by the Topical Maker and Mock Exams.</p><button class="btn alt" data-close>Close</button>`;
+ <p class="sub">Tokens are shared by the Topical Maker and Practice Past Papers.</p><button class="btn alt" data-close>Close</button>`;
  d.onclick=e=>{const t=e.target.closest("button");if(!t)return;if("close" in t.dataset){d.close();return}if(!("redeem" in t.dataset))return;const code=d.querySelector("#pl-code").value.trim();if(!code)return;d.close();
   if(who()==="guest")ui.alert("Sign in first.");else window.redeem(code)};
  d.onclose=()=>d.remove();document.body.appendChild(d);d.showModal()}
@@ -735,7 +735,7 @@ const mockList=()=>{const b=T.bank,cf=SUBJ[T.code].p;if(b._mk)return b._mk;const
  .map((m,_,A)=>{const full=Math.max(...A.filter(x=>x.p==m.p&&x.min0==m.min0).map(x=>x.marks));m.part=m.marks<full;if(m.part&&m.min0)m.min=Math.max(1,Math.round(m.min0*m.marks/full));return m})};
 /* a whole paper costs 20 (multiple choice), 25 (Paper 6 practical) or 30 (written) tokens */
 const mockCost=m=>{const k=SUBJ[T.code].p[m.p]?.[1];return k===MC?20:k===P6?25:30};
-/* the Mock Exams page: pick a paper, then a real past paper grouped by year */
+/* the Practice Past Papers page (called "mock" in the code): pick a paper, then a real past paper grouped by year */
 const hm=m=>m>=60?Math.floor(m/60)+"h"+(m%60?" "+m%60+"m":""):m+" min";
 const mockPage=cf=>{const M=mockList(),P=Object.keys(cf);if(!P.includes(T.mkP))T.mkP=P[0];
  const H=hist().filter(h=>h.code==T.code&&String(h.kind).startsWith("Mock ·")),best={};H.forEach(h=>{const k=h.kind.slice(7),pc=h.m?Math.round(100*h.s/h.m):0;best[k]=Math.max(best[k]??-1,pc)});
@@ -744,7 +744,7 @@ const mockPage=cf=>{const M=mockList(),P=Object.keys(cf);if(!P.includes(T.mkP))T
  <section class="tm-s"><div class="tm-sh"><span class="tm-n">4</span>Choose a past paper<small class="tm-sel">${L.length} papers</small></div>
  ${Y.map(y=>`<div class="tm-cl">${y}</div><div class="mk-list">${L.filter(([m])=>m.y==y).map(([m,i])=>`<div class="mk-row"><div class="mk-t"><b>${esc(m.lab)}</b><span class="sub">${m.nq} questions · ${m.marks} marks · ${hm(m.min)} · ${mockCost(m)} tokens${m.part?` · <span class="mk-part">some questions missing</span>`:""}</span></div>${best[m.lab]!=null?`<span class="pill" title="Your best score on this paper">Best ${best[m.lab]}%</span>`:""}<button class="btn alt" data-mockpdf="${i}" title="Make a PDF of this paper: ${mockCost(m)} PDF tokens">PDF</button><button class="btn" data-mock="${i}" title="${mockCost(m)} practice tokens">Start</button></div>`).join("")}</div>`).join("")||`<p class="sub">No papers yet.</p>`}</section>`};
 async function startMock(i){const m=mockList()[i];if(!m)return;
- if(!await ui.confirm(`Start a mock of ${SUBJ[T.code].n} ${m.lab}? ${m.nq} questions, ${m.marks} marks, ${m.min} minute timer. Costs ${mockCost(m)} practice tokens. It can't be paused once it starts.`))return;
+ if(!await ui.confirm(`Start ${SUBJ[T.code].n} ${m.lab}? ${m.nq} questions, ${m.marks} marks, ${m.min} minute timer. Costs ${mockCost(m)} practice tokens. It can't be paused once it starts.`))return;
  T._tm=T._tm||[T.tm,T.cu];T.tm="custom";T.cu=String(m.min);T.kind="Mock · "+m.lab;T.mockP=String(m.p);
  await start(m.L,mockCost(m));if(!T.active){[T.tm,T.cu]=T._tm;T._tm=null}}
 const secs=L=>{if(T.tm=="none")return 0;if(T.tm=="auto")return Math.ceil(L.reduce((a,u)=>a+(pace(u)),0)/60)*60;
@@ -831,7 +831,7 @@ document.addEventListener("click",e=>{if(e.target.id==="tm-resume")resume()});
 function setup(fresh){stop();T.active=false;if(T._tm){[T.tm,T.cu]=T._tm;T._tm=null}   /* back from a mock: put the chosen time limit back */
  if(!signed()){window.home();return}const y=scrollY,r=mount(!fresh),b=T.bank,cf=T.code?SUBJ[T.code].p:{},stg=T.code?SUBJ[T.code].st||"IGCSE":T.stage||"IGCSE";
  const grp=c=>c.split(".")[0];
- let h=`<div class="tm-top" style="display:flex;justify-content:space-between;align-items:center"><button class="ghost" id="tm-back">← Back</button><button class="ghost" id="tm-hist">🕘 History</button></div>${T.mode=="mock"?`<h2>Mock Exams</h2>${savedBox()}<p class="sub">Sit a whole real past paper, every question in order, with the real time limit. Mark it with the mark scheme at the end.</p>`:`<h2>Topical Maker</h2>${savedBox()}<p class="sub">Practise past-paper questions by topic, with the mark scheme. Cropped from real papers, 2020 onwards.</p>`}
+ let h=`<div class="tm-top" style="display:flex;justify-content:space-between;align-items:center"><button class="ghost" id="tm-back">← Back</button><button class="ghost" id="tm-hist">🕘 History</button></div>${T.mode=="mock"?`<h2>Practice Past Papers</h2>${savedBox()}<p class="sub">Sit a whole real past paper, every question in order, with the real time limit. Mark it with the mark scheme at the end.</p>`:`<h2>Topical Maker</h2>${savedBox()}<p class="sub">Practise past-paper questions by topic, with the mark scheme. Cropped from real papers, 2020 onwards.</p>`}
  <div id="tm-quota">${quota()}</div>
  <div class="tm-duo tm-duo1"><section class="tm-s"><div class="tm-sh"><span class="tm-n">1</span>Stage</div><div class="tm-chips">${STAGES.map(([n,on])=>`<button class="tm-chip" data-stg="${n}" aria-pressed="${n==stg}" ${on?"":"disabled"}>${n}${on?"":"<small>soon</small>"}</button>`).join("")}</div></section>
  <section class="tm-s"><div class="tm-sh"><span class="tm-n">2</span>Subject</div><div class="tm-chips">${Object.entries(SUBJ).filter(([c,o])=>(o.st||"IGCSE")==stg).map(([c,o])=>`<button class="tm-chip" aria-pressed="${T.code==c}" data-s="${c}" ${o.soon?"disabled":""}>${o.n}${o.soon?"<small>soon</small>":""}</button>`).join("")}</div>
@@ -994,7 +994,7 @@ function practice(){stop();T.active=true;T.start=Date.now();T.warn=false;T.rid=n
   <textarea hidden data-nt maxlength="500" placeholder="Note to self, e.g. I forgot the limiting factor here">${esc(noteOf(u))}</textarea>
   <div class="tm-pad" hidden><canvas class="tm-dr" data-id="${u.id}" data-k="pad" style="aspect-ratio:1/${pd||.9}"></canvas><div class="tm-row"><button class="btn alt" data-more>+ More space</button></div></div>
   <textarea hidden data-ty placeholder="Type your answer or working here…">${esc(T.typed[u.id]||"")}</textarea></div></article>`};
- r.innerHTML=`<div class="tm-lock" id="tm-lock">🔒 Session in progress. ${T.tm=="none"?"Finish every question, press Save and finish later, or press Quit to leave without a score.":"It can't be paused. Finish every question, or press Quit to leave without a score."}</div><h2>${esc(SUBJ[T.code].n)} ${String(T.kind||"").startsWith("Mock ·")?"mock: "+esc(T.kind.slice(7)):"practice"}</h2>
+ r.innerHTML=`<div class="tm-lock" id="tm-lock">🔒 Session in progress. ${T.tm=="none"?"Finish every question, press Save and finish later, or press Quit to leave without a score.":"It can't be paused. Finish every question, or press Quit to leave without a score."}</div><h2>${esc(SUBJ[T.code].n)} ${String(T.kind||"").startsWith("Mock ·")?"past paper: "+esc(T.kind.slice(7)):"practice"}</h2>
  <div class="tm-tool"><span id="tm-t">${T.tm=="none"?"No timer":""}</span><button data-dr aria-pressed="${DR.on}">✍ Draw: ${DR.on?"On":"Off"}</button><button data-tool="pen" aria-pressed="${DR.tool=="pen"}">Pen</button><button data-tool="era" aria-pressed="${DR.tool=="era"}">Eraser</button><button data-tool="hl" aria-pressed="${DR.tool=="hl"}">Highlighter</button>
  ${["#1a1a1a","#1f4fe0","#d62d20"].map(c=>`<button class="c" data-col="${c}" style="background:${c}" aria-pressed="${DR.col==c}" aria-label="colour"></button>`).join("")}<button data-undo>Undo</button><button data-finger aria-pressed="${DR.finger}">Finger: ${DR.finger?"On":"Off"}</button><button id="tm-hide"></button><button id="tm-split" class="tm-wide" title="Question on the left, your answer and working on the right">◫ Split view</button><div id="tm-sizebox" hidden style="flex-basis:100%"><label style="display:flex;align-items:center;gap:10px">Thickness <input id="tm-size" type="range" min="1" max="14" step="0.2" value="${DR.size}" style="flex:1;max-width:220px;min-height:36px"><span style="width:16px;display:grid;place-items:center"><i id="tm-dot" style="display:block;border-radius:50%;width:${DR.size}px;height:${DR.size}px;background:${DR.col}"></i></span></label></div></div>
  <style>.tm-notopics .tm-q .tm-tp{display:none}</style>
@@ -1083,8 +1083,8 @@ function practice(){stop();T.active=true;T.start=Date.now();T.warn=false;T.rid=n
 
 function showHist(){stop();T.active=false;const r=mount(),L=hist();
  const dur=x=>{const m=Math.floor(x/60);return m>=60?Math.floor(m/60)+"h "+(m%60)+"m":m+" min "+String(x%60).padStart(2,"0")+" s"};
- r.innerHTML=`<div class="tm-top"><button class="ghost" id="tm-hb">← Back</button></div><h2>History</h2><p class="sub">Your most recent topical and mock sets${who()=="guest"?". Sign in to keep your history on your account.":", saved to your account."}</p>`+
- (L.length?`<div id="tm-allbox" style="margin-bottom:12px"><button class="btn alt" data-delall>Delete all history</button></div>`+L.map(h=>{const pc=h.m?Math.round(100*h.s/h.m):0;return `<section class="tm-s tm-hi"><div class="r"><b>${esc(h.sub)} · ${esc(h.kind)}</b><span class="sub">${esc(new Date(h.d).toLocaleString([],{dateStyle:"medium",timeStyle:"short"}))}</span></div>
+ r.innerHTML=`<div class="tm-top"><button class="ghost" id="tm-hb">← Back</button></div><h2>History</h2><p class="sub">Your most recent topical sets and past papers${who()=="guest"?". Sign in to keep your history on your account.":", saved to your account."}</p>`+
+ (L.length?`<div id="tm-allbox" style="margin-bottom:12px"><button class="btn alt" data-delall>Delete all history</button></div>`+L.map(h=>{const pc=h.m?Math.round(100*h.s/h.m):0;return `<section class="tm-s tm-hi"><div class="r"><b>${esc(h.sub)} · ${esc(String(h.kind).replace(/^Mock(?= ·|$)/,"Past paper"))}</b><span class="sub">${esc(new Date(h.d).toLocaleString([],{dateStyle:"medium",timeStyle:"short"}))}</span></div>
   <div class="r" style="margin-top:6px"><span style="font-weight:700;font-size:22px">${h.s}/${h.m} <small>(${pc}%)</small></span><span class="sub">${h.n} questions · Paper ${esc(h.papers.join(", "))}</span></div>
   <div class="sub" style="margin-top:6px">${h.mcM?`Multiple choice ${h.mcS}/${h.mcM}`:""}${h.mcM&&h.wM?" · ":""}${h.wM?`Written ${h.wS}/${h.wM}`:""}</div>
   <div class="sub">${h.lim?`Time ${dur(h.el)} of ${dur(h.lim)}`:`Time ${dur(h.el)} (no limit)`}${h.auto?" · ended when time ran out":""}</div>
@@ -1234,13 +1234,13 @@ const card=()=>{if(document.getElementById("tm-entry"))return;const h=A.querySel
  s.innerHTML=`<div><b>Topical Maker</b><span class="d">Practise past-paper questions by topic, with mark schemes. Works on phone too.</span></div><button class="btn" type="button">${signed()?"Open":"🔒 Sign in to unlock"}</button>`;
  s.querySelector("button").onclick=()=>{if(!signed()){const b=document.querySelector("#acct button");if(b)b.click();return}location.hash="topical";T.mode="topical";setup(true)};h.after(s);
  const k=document.createElement("section");k.id="mk-entry";k.className="tm-card";
- k.innerHTML=`<div><b>Mock Exams</b><span class="d">Sit a full real past paper in order, with the real time limit.</span></div><button class="btn" type="button">${signed()?"Open":"🔒 Sign in to unlock"}</button>`;
- k.querySelector("button").onclick=()=>{if(!signed()){const b=document.querySelector("#acct button");if(b)b.click();return}location.hash="mock";T.mode="mock";setup(true)};s.after(k)};
-const oh=window.home;window.home=function(){oh();card();if(location.hash=="#topical"||location.hash=="#mock")history.replaceState(null,"",location.pathname+location.search)};
+ k.innerHTML=`<div><b>Practice Past Papers</b><span class="d">Sit a full real past paper in order, with the real time limit.</span></div><button class="btn" type="button">${signed()?"Open":"🔒 Sign in to unlock"}</button>`;
+ k.querySelector("button").onclick=()=>{if(!signed()){const b=document.querySelector("#acct button");if(b)b.click();return}location.hash="papers";T.mode="mock";setup(true)};s.after(k)};
+const oh=window.home;window.home=function(){oh();card();if(["#topical","#mock","#papers"].includes(location.hash))history.replaceState(null,"",location.pathname+location.search)};
 window.tmActive=()=>T.active&&!T.fin;
 const lg=document.getElementById("home");if(lg)lg.onclick=()=>{if(window.tmActive()){document.getElementById("tm-lock")?.scrollIntoView({behavior:"smooth",block:"center"});return}stop();T.active=false;window.home()};
 document.addEventListener("sh-auth",()=>{topTokens();stop();T.active=false;document.getElementById("tm-entry")?.remove();document.getElementById("mk-entry")?.remove();card()});
-topTokens();card();if((location.hash=="#topical"||location.hash=="#mock")&&signed()){T.mode=location.hash=="#mock"?"mock":"topical";setup(true)}
+topTokens();card();if(["#topical","#mock","#papers"].includes(location.hash)&&signed()){T.mode=location.hash=="#topical"?"topical":"mock";setup(true)}
 let pending="";
 const fromLink=()=>{if(location.hash.startsWith("#set=")){pending=location.hash;history.replaceState(null,"",location.pathname+location.search)}
  if(!pending)return;if(!signed()){ui.alert("Sign in to open this shared set.");return}const x=pending;pending="";openSet(x)};
@@ -1500,7 +1500,7 @@ const h=(d||document.getElementById("app")).querySelector("h1,h2,h3");
 if(window.tmActive&&window.tmActive())p="Practice session";
 else if(h&&(d||!h.closest(".hero")))p=h.textContent.trim();
 else if(location.hash==="#topical")p="Topical practice";
-else if(location.hash==="#mock")p="Mock exams";
+else if(location.hash==="#mock"||location.hash==="#papers")p="Past papers";
 else{const s=document.querySelector("#app details[open] summary span");if(s)p="Files: "+s.textContent}
 return p+(document.hidden?" (tab in background)":"")};
 let el=null,dlg=null,list=[];
