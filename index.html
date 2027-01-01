@@ -971,14 +971,14 @@ const order0=L=>L.slice().sort((a,c)=>c.year-a.year||a.variant-c.variant||a.qnum
 
 function practice(){stop();T.active=true;T.start=Date.now();T.warn=false;T.rid=null;DR.hist=[];const r=mount();
  const card=(u,i)=>{const mc=u.type=="mcq",pd=T.pads[u.id];return `<article class="tm-q" data-i="${i}"><div class="tm-h"><b>${i+1}.</b><span class="pill">${esc(lab(u))}</span><span class="pill">${u.marks} mark${u.marks==1?"":"s"}</span>${u.tags.map(c=>`<span class="pill tm-tp">${c} ${esc(T.bank.topics[c]||"")}</span>`).join("")}${flagBtn(u)}</div>
-  <div class="tm-w"><img src="${url(u.p_file||u.q_file)}" loading="lazy" alt="Question ${i+1}"><canvas class="tm-dr" data-id="${u.id}" data-k="img"></canvas></div>
+  <div class="tm-l"><div class="tm-w"><img src="${url(u.p_file||u.q_file)}" loading="lazy" alt="Question ${i+1}"><canvas class="tm-dr" data-id="${u.id}" data-k="img"></canvas></div>${!mc&&u.ms_file?`<div class="tm-msl" hidden><a href="${url(u.ms_file)}" target="_blank" rel="noopener"><img src="${url(u.ms_file)}" loading="lazy" alt="Mark scheme ${i+1}"></a></div>`:""}</div><div class="tm-r">
   ${mc?`<div class="tm-ab">${"ABCD".split("").map(l=>`<button data-l="${l}" class="${T.ans[u.id]==l?"sel":""}">${l}</button>`).join("")}</div><div class="tm-fb"></div>`
   :`<button class="btn alt" data-ms style="margin-top:12px">Show mark scheme</button><div class="tm-ms" hidden>${u.ms_file?`<a href="${url(u.ms_file)}" target="_blank" rel="noopener"><img src="${url(u.ms_file)}" loading="lazy" alt="Mark scheme ${i+1}"></a>`:`<p class="sub">No mark scheme was matched for this one (${esc((u.ms_labels||[]).join(", ")||"no label")}). Check the original paper.</p>`}
   ${ticks(u)}<div class="tm-self">My marks <input type="number" min="0" max="${u.marks}" inputmode="numeric"> / ${u.marks} <button class="btn" data-sv>Save</button><span class="sub"></span></div></div>`}
   <div class="tm-row"><button class="btn alt" data-pad>+ Working space</button><button class="btn alt" data-type>⌨ Type answer</button><button class="btn alt" data-note>📝 ${noteOf(u)?"My note ✓":"Add note"}</button></div>
   <textarea hidden data-nt maxlength="500" placeholder="Note to self, e.g. I forgot the limiting factor here">${esc(noteOf(u))}</textarea>
   <div class="tm-pad" hidden><canvas class="tm-dr" data-id="${u.id}" data-k="pad" style="aspect-ratio:1/${pd||.9}"></canvas><div class="tm-row"><button class="btn alt" data-more>+ More space</button></div></div>
-  <textarea hidden data-ty placeholder="Type your answer or working here…">${esc(T.typed[u.id]||"")}</textarea></article>`};
+  <textarea hidden data-ty placeholder="Type your answer or working here…">${esc(T.typed[u.id]||"")}</textarea></div></article>`};
  r.innerHTML=`<div class="tm-lock" id="tm-lock">🔒 Session in progress. ${T.tm=="none"?"Finish every question, press Save and finish later, or press Quit to leave without a score.":"It can't be paused. Finish every question, or press Quit to leave without a score."}</div><h2>${esc(SUBJ[T.code].n)} ${String(T.kind||"").startsWith("Mock ·")?"mock: "+esc(T.kind.slice(7)):"practice"}</h2>
  <div class="tm-tool"><span id="tm-t">${T.tm=="none"?"No timer":""}</span><button data-dr aria-pressed="${DR.on}">✍ Draw: ${DR.on?"On":"Off"}</button><button data-tool="pen" aria-pressed="${DR.tool=="pen"}">Pen</button><button data-tool="era" aria-pressed="${DR.tool=="era"}">Eraser</button><button data-tool="hl" aria-pressed="${DR.tool=="hl"}">Highlighter</button>
  ${["#1a1a1a","#1f4fe0","#d62d20"].map(c=>`<button class="c" data-col="${c}" style="background:${c}" aria-pressed="${DR.col==c}" aria-label="colour"></button>`).join("")}<button data-undo>Undo</button><button data-finger aria-pressed="${DR.finger}">Finger: ${DR.finger?"On":"Off"}</button><button id="tm-hide"></button><button id="tm-split" class="tm-wide" title="Question on the left, your answer and working on the right">◫ Split view</button><div id="tm-sizebox" hidden style="flex-basis:100%"><label style="display:flex;align-items:center;gap:10px">Thickness <input id="tm-size" type="range" min="1" max="14" step="0.2" value="${DR.size}" style="flex:1;max-width:220px;min-height:36px"><span style="width:16px;display:grid;place-items:center"><i id="tm-dot" style="display:block;border-radius:50%;width:${DR.size}px;height:${DR.size}px;background:${DR.col}"></i></span></label></div></div>
@@ -1056,7 +1056,7 @@ function practice(){stop();T.active=true;T.start=Date.now();T.warn=false;T.rid=n
   const q=t.closest(".tm-q");if(!q)return;const u=T.list[+q.dataset.i];
   if("flag" in d){setp("*"+u.id,flagged(u)?{x:1,t:Date.now()}:{f:1,t:Date.now()});t.outerHTML=flagBtn(u);return}
   if(d.l){if(T.fin)return;T.ans[u.id]=d.l;q.querySelectorAll(".tm-ab button").forEach(b=>b.classList.toggle("sel",b.dataset.l==d.l));upd();return}
-  if("ms" in d){const m=q.querySelector(".tm-ms");m.hidden=!m.hidden;t.textContent=m.hidden?"Show mark scheme":"Hide mark scheme";return}
+  if("ms" in d){const m=q.querySelector(".tm-ms");m.hidden=!m.hidden;const ml=q.querySelector(".tm-msl");if(ml)ml.hidden=m.hidden;t.textContent=m.hidden?"Show mark scheme":"Hide mark scheme";return}
   if("sv" in d){const inp=q.querySelector(".tm-self input"),v=Math.max(0,Math.min(u.marks,parseInt(inp.value,10)));
    if(isNaN(v)){q.querySelector(".tm-self .sub").textContent="Enter a number";return}
    T.res[u.id]={s:v,m:u.marks};setp(u.id,{s:v,m:u.marks,t:Date.now()});q.querySelector(".tm-self .sub").textContent="Saved ✓";if(T.fin)saveRec();upd();return}
@@ -1315,8 +1315,8 @@ header.top{padding:20px 0 12px}
 @media (max-width:700px){.wrap{padding:0 16px}.hero{padding:30px 0 24px}.hero p{font-size:17px}.grid{grid-template-columns:1fr 1fr;gap:12px}.subj{padding:16px}.subj h3{font-size:19px}.tm-s{padding:16px;border-radius:18px}.flip{padding:24px;min-height:200px}}
 @media (max-width:380px){.grid{grid-template-columns:1fr}}
 /* dark mode: dim the white question and mark scheme images so they don't glare */
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) :is(.tm-w img,.tm-ms img,.tm-pk img,.tm-pad .tm-dr){filter:brightness(.8)}}
-:root[data-theme="dark"] :is(.tm-w img,.tm-ms img,.tm-pk img,.tm-pad .tm-dr){filter:brightness(.8)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) :is(.tm-w img,.tm-ms img,.tm-msl img,.tm-pk img,.tm-pad .tm-dr){filter:brightness(.8)}}
+:root[data-theme="dark"] :is(.tm-w img,.tm-ms img,.tm-msl img,.tm-pk img,.tm-pad .tm-dr){filter:brightness(.8)}
 /* ink over the question image multiplies with it, so highlighter shows the print underneath */
 .tm-w .tm-dr{mix-blend-mode:multiply}
 .tm-time.slow{background:color-mix(in srgb,#f59e0b 25%,var(--bg));color:var(--ink)}
@@ -1327,6 +1327,8 @@ header.top{padding:20px 0 12px}
 /* practice toolbar: colour dots keep their shape; wraps to two rows when the screen is too narrow for one */
 .tm-tool .c{flex:none}
 @media (min-width:900px) and (max-width:1099px){.tm-tool{flex-wrap:wrap!important}}
+/* question card halves: invisible wrappers except in split view */
+.tm-l,.tm-r{display:contents}.tm-msl{display:none}
 /* split view: only on screens that are wide AND tall enough (tablets, laptops), never a phone turned sideways */
 .tm-wide{display:none!important}
 @media (min-width:900px) and (min-height:600px){.tm-wide{display:inline-block!important}
@@ -1334,11 +1336,15 @@ header.top{padding:20px 0 12px}
  .tm.tm-split{max-width:none;width:min(1400px,calc(100vw - 32px));margin-left:calc((100% - min(1400px,100vw - 32px))/2)}
  .tm.tm-split .tm-tool{width:100%;margin-left:0}
  .tm-split .tm-q{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);column-gap:24px;align-items:start}
- .tm-split .tm-q>*{grid-column:2;min-width:0}
  .tm-split .tm-q>.tm-h{grid-column:1/-1}
- .tm-split .tm-q>.tm-w{grid-column:1;grid-row:2/span 40}
- .tm-split .tm-q>.btn[data-ms]{margin-top:0!important}
- .tm-split .tm-q>.tm-ab{margin-top:0}}
+ .tm-split .tm-l,.tm-split .tm-r{display:block;min-width:0}
+ .tm-split .tm-r>.btn[data-ms]{margin-top:0!important}
+ .tm-split .tm-r>.tm-ab{margin-top:0}
+ /* the mark scheme image goes under the question, on the wide side; ticks and marks stay on the right */
+ .tm-split .tm-msl:not([hidden]){display:block;margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)}
+ .tm-split .tm-msl img{display:block;width:100%;height:auto}
+ .tm-split .tm-ms>a{display:none}
+ .tm-split .tm-ms{margin-top:10px}}
 /* topical maker: even spacing between the side-by-side cards and the next card */
 .tm .tm-duo{margin:16px 0}.tm .tm-duo>.tm-s{margin:0}
 @media (max-width:760px){.tm .tm-duo,.tm .tm-duo1,.tm .tm-tools{gap:16px}}
