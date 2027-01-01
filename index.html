@@ -324,7 +324,7 @@ if(TEST&&u.token==="local-test")return{ok:true,plan:"dev"};
 const q={action:"tokens",user:k,token:u.token,spend};let r;window.shWhy="";
 try{r=await api(q);if(r.error==="server")r=await api(q)}catch(e){window.shWhy="net";throw e}
 if(!r.plan){window.shWhy=r.error;throw 0}
-const me=ld(UK,{})[k];if(me)store(UK,k,{...me,plan:r.plan,tk:{pdf:r.pdf,set:r.set}});return r};
+const me=ld(UK,{})[k];if(me)store(UK,k,{...me,plan:r.plan,tk:{pdf:r.pdf,set:r.set,full:r.full||{}}});return r};
 window.redeem=async code=>{const k=ld(SK,null),u=ld(UK,{})[k];if(!u||!u.token)return ui.alert("Sign in first.");
 try{const r=await api({action:"redeem",user:k,token:u.token,code});
 if(r.plan){await window.tokenCall();window.refreshQuota?.();return ui.alert("Code accepted. You're on "+(r.plan=="ultra"?"Ultra":"Pro")+" for 30 days.")}
@@ -629,7 +629,7 @@ const hist=()=>{const p=prog();return Object.keys(p).filter(k=>k.startsWith("~h"
 const banks={};
 /* daily tokens for PDFs and practice; unused ones carry over. The exempt name is case-sensitive */
 /* plans and their daily tokens; Pro and Ultra come from redeem codes */
-const PLANS={base:{name:"Base",pdf:40,set:50},
+const PLANS={base:{name:"Base",pdf:150,set:150},
 pro:{name:"Pro",pdf:200,set:250},
 ultra:{name:"Ultra",pdf:400,set:500},
 dev:{name:"Developer",pdf:Infinity,set:Infinity}};
@@ -639,9 +639,9 @@ const plan=()=>PLANS[account().plan]?account().plan:"base";
 const DAILY={get pdf(){return PLANS[plan()].pdf},get set(){return PLANS[plan()].set}};
 function showPlans(msg){document.getElementById("tm-plans")?.remove();const d=document.createElement("dialog"),now=plan();d.id="tm-plans";
  d.innerHTML=`<style>#tm-plans{width:calc(100% - 32px);max-width:720px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:20px}#tm-plans::backdrop{background:rgba(0,0,0,.55)}.pl-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:14px 0}.pl{display:flex;flex-direction:column;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px}.pl.on{border:2px solid var(--brand)}.pl h3,.pl p{margin:0}.pl ul{margin:0;padding-left:18px;flex:1}.pl-now{text-align:center;padding:10px;border-radius:10px;border:1px dashed var(--brand);color:var(--brand);font-weight:600;cursor:default;user-select:none}</style>
- <h2 style="margin:0">Choose your plan</h2>${msg?`<p>${esc(msg)}</p>`:""}<div class="pl-g">${Object.entries(PLANS).filter(([k])=>k!="dev"||now=="dev").map(([k,v])=>`<section class="pl ${k==now?"on":""}"><h3>${v.name}</h3><p>${k=="dev"?"Just for you":k=="base"?"Free":"30 days with a code"}</p><ul><li>${k=="dev"?"Unlimited":v.pdf} PDF tokens a day</li><li>${k=="dev"?"Unlimited":v.set} practice tokens a day</li></ul>${k==now?`<div class="pl-now">Your plan</div>`:""}</section>`).join("")}</div>
+ <h2 style="margin:0">Choose your plan</h2>${msg?`<p>${esc(msg)}</p>`:""}<div class="pl-g">${Object.entries(PLANS).filter(([k])=>k!="dev"||now=="dev").map(([k,v])=>`<section class="pl ${k==now?"on":""}"><h3>${v.name}</h3><p>${k=="dev"?"Just for you":k=="base"?"Free":"30 days with a code"}</p><ul><li>${k=="dev"?"Unlimited":v.pdf} PDF tokens a day</li><li>${k=="dev"?"Unlimited":v.set} practice tokens a day</li><li>${k=="dev"?"Topical Maker and Mock Exams":k=="ultra"?"Unused tokens carry over with no limit":`Unused tokens build up for 3 days (up to ${3*v.pdf} PDF, ${3*v.set} practice), then stop growing until you're down to one day's worth or less`}</li></ul>${k==now?`<div class="pl-now">Your plan</div>`:""}</section>`).join("")}</div>
  ${now=="dev"?"":`<div style="display:flex;gap:8px;flex-wrap:wrap"><input class="tm-in" id="pl-code" maxlength="10" placeholder="Enter your code" aria-label="Redeem code"><button class="btn" data-redeem>Redeem</button></div>`}
- <p class="sub">Unused tokens carry over.</p><button class="btn alt" data-close>Close</button>`;
+ <p class="sub">Tokens are shared by the Topical Maker and Mock Exams.</p><button class="btn alt" data-close>Close</button>`;
  d.onclick=e=>{const t=e.target.closest("button");if(!t)return;if("close" in t.dataset){d.close();return}if(!("redeem" in t.dataset))return;const code=d.querySelector("#pl-code").value.trim();if(!code)return;d.close();
   if(who()==="guest")ui.alert("Sign in first.");else window.redeem(code)};
  d.onclose=()=>d.remove();document.body.appendChild(d);d.showModal()}
@@ -655,16 +655,16 @@ const resetIn=()=>{const m=Math.max(1,Math.ceil((864e5-(Date.now()+108e5)%864e5)
 /* a balance is what was left on its last day, plus the daily amount for each day since */
 const tokensLeft=k=>account().tk?.[k]??0;
 const tokenCard=(k,name)=>{const free=!limited(),n=free?"∞":account().tk?tokensLeft(k):"…",pc=free?100:Math.min(100,100*n/DAILY[k]);
-return `<div class="tk"><span>${name}</span><b>${n}</b><small>${free?"unlimited":"tokens left"}</small><i><u style="width:${pc}%"></u></i>${free?"":`<small>+${DAILY[k]} in ${resetIn()}</small>`}</div>`};
+return `<div class="tk"><span>${name}</span><b>${n}</b><small>${free?"unlimited":"tokens left"}</small><i><u style="width:${pc}%"></u></i>${free?"":account().tk?.full?.[k]?`<small>Full: refills once you're at ${DAILY[k]} or less</small>`:`<small>+${DAILY[k]} in ${resetIn()}</small>`}</div>`};
 let seen="",paying=false;
-const quota=()=>{const now=who()+Math.floor(Date.now()/6e4);if(now!==seen){seen=now;setTimeout(refresh)}return `<div class="tk-row">${tokenCard("set","Practice")}${tokenCard("pdf","PDF")}</div>${limited()?`<p class="sub tk-cost">Per question: multiple choice 1, written 2 to 4</p><button class="btn" data-plans>Get more tokens</button>`:`<button class="btn" data-plans>Developer mode</button>`}`};
+const quota=()=>{const now=who()+Math.floor(Date.now()/6e4);if(now!==seen){seen=now;setTimeout(refresh)}return `<div class="tk-row">${tokenCard("set","Practice")}${tokenCard("pdf","PDF")}</div>${limited()?`<p class="sub tk-cost">${T.mode=="mock"?"Per paper: multiple choice 20, Paper 6 practical 25, written 30":"Per question: multiple choice 1, written 2 to 4"}</p><button class="btn" data-plans>Get more tokens</button>`:`<button class="btn" data-plans>Developer mode</button>`}`};
 const refresh=async()=>{try{await window.tokenCall()}catch(e){}showQuota()};
 const showQuota=window.refreshQuota=()=>{const e=document.getElementById("tm-quota");if(e)e.innerHTML=quota()};
 setInterval(showQuota,15000);
 const short=(k,n)=>showPlans(`This ${k=="pdf"?"PDF":"practice session"} needs ${n} tokens and you have ${tokensLeft(k)}. Choose fewer questions, or wait: ${DAILY[k]} more arrive in ${resetIn()}.`);
 const offline=()=>ui.alert({auth:"Your sign-in has expired. Sign out, then sign in again.",server:"The server had a problem, so your tokens couldn't be checked. Wait a moment and try again.",net:"Couldn't reach the server. Check your internet and try again."}[window.shWhy]||"Couldn't check your tokens. Sign out and in again.");
-const over=async(k,L)=>{try{await window.tokenCall()}catch(e){offline();return true}
-const n=costAll(L);if(!limited()||n<=tokensLeft(k))return false;short(k,n);return true};
+const over=async(k,L,c)=>{try{await window.tokenCall()}catch(e){offline();return true}
+const n=c??costAll(L);if(!limited()||n<=tokensLeft(k))return false;short(k,n);return true};
 /* the server checks and takes the tokens in one step */
 const spend=async(k,n)=>{if(paying)return false;paying=true;
 try{const r=await window.tokenCall({k,n});showQuota();if(!r.ok)short(k,n);return r.ok}catch(e){offline();return false}finally{paying=false}};
@@ -721,6 +721,8 @@ const mockList=()=>{const b=T.bank,cf=SUBJ[T.code].p;if(b._mk)return b._mk;const
  .sort((a,b)=>b.y-a.y||b.s-a.s||a.p-b.p||a.v-b.v)
  /* a paper with fewer marks than the others of its kind is missing questions in the bank: flag it and shorten its timer to match */
  .map((m,_,A)=>{const full=Math.max(...A.filter(x=>x.p==m.p&&x.min0==m.min0).map(x=>x.marks));m.part=m.marks<full;if(m.part&&m.min0)m.min=Math.max(1,Math.round(m.min0*m.marks/full));return m})};
+/* a whole paper costs 20 (multiple choice), 25 (Paper 6 practical) or 30 (written) tokens */
+const mockCost=m=>{const k=SUBJ[T.code].p[m.p]?.[1];return k===MC?20:k===P6?25:30};
 /* the Mock Exams page: pick a paper, then a real past paper grouped by year */
 const hm=m=>m>=60?Math.floor(m/60)+"h"+(m%60?" "+m%60+"m":""):m+" min";
 const mockPage=cf=>{const M=mockList(),P=Object.keys(cf);if(!P.includes(T.mkP))T.mkP=P[0];
@@ -728,11 +730,11 @@ const mockPage=cf=>{const M=mockList(),P=Object.keys(cf);if(!P.includes(T.mkP))T
  const L=M.map((m,i)=>[m,i]).filter(([m])=>String(m.p)==T.mkP),Y=[...new Set(L.map(([m])=>m.y))];
  return `<section class="tm-s"><div class="tm-sh"><span class="tm-n">3</span>Paper</div><div class="tm-chips">${P.map(p=>`<button class="tm-chip" aria-pressed="${T.mkP==p}" data-mkp="${p}">${cf[p][0]}</button>`).join("")}</div></section>
  <section class="tm-s"><div class="tm-sh"><span class="tm-n">4</span>Choose a past paper<small class="tm-sel">${L.length} papers</small></div>
- ${Y.map(y=>`<div class="tm-cl">${y}</div><div class="mk-list">${L.filter(([m])=>m.y==y).map(([m,i])=>`<div class="mk-row"><div class="mk-t"><b>${esc(m.lab)}</b><span class="sub">${m.nq} questions · ${m.marks} marks · ${hm(m.min)}${m.part?` · <span class="mk-part">some questions missing</span>`:""}</span></div>${best[m.lab]!=null?`<span class="pill" title="Your best score on this paper">Best ${best[m.lab]}%</span>`:""}<button class="btn" data-mock="${i}">Start</button></div>`).join("")}</div>`).join("")||`<p class="sub">No papers yet.</p>`}</section>`};
+ ${Y.map(y=>`<div class="tm-cl">${y}</div><div class="mk-list">${L.filter(([m])=>m.y==y).map(([m,i])=>`<div class="mk-row"><div class="mk-t"><b>${esc(m.lab)}</b><span class="sub">${m.nq} questions · ${m.marks} marks · ${hm(m.min)} · ${mockCost(m)} tokens${m.part?` · <span class="mk-part">some questions missing</span>`:""}</span></div>${best[m.lab]!=null?`<span class="pill" title="Your best score on this paper">Best ${best[m.lab]}%</span>`:""}<button class="btn alt" data-mockpdf="${i}" title="Make a PDF of this paper: ${mockCost(m)} PDF tokens">PDF</button><button class="btn" data-mock="${i}" title="${mockCost(m)} practice tokens">Start</button></div>`).join("")}</div>`).join("")||`<p class="sub">No papers yet.</p>`}</section>`};
 async function startMock(i){const m=mockList()[i];if(!m)return;
- if(!await ui.confirm(`Start a mock of ${SUBJ[T.code].n} ${m.lab}? ${m.nq} questions, ${m.marks} marks, ${m.min} minute timer. It can't be paused once it starts.`))return;
+ if(!await ui.confirm(`Start a mock of ${SUBJ[T.code].n} ${m.lab}? ${m.nq} questions, ${m.marks} marks, ${m.min} minute timer. Costs ${mockCost(m)} practice tokens. It can't be paused once it starts.`))return;
  T._tm=T._tm||[T.tm,T.cu];T.tm="custom";T.cu=String(m.min);T.kind="Mock · "+m.lab;T.mockP=String(m.p);
- await start(m.L);if(!T.active){[T.tm,T.cu]=T._tm;T._tm=null}}
+ await start(m.L,mockCost(m));if(!T.active){[T.tm,T.cu]=T._tm;T._tm=null}}
 const secs=L=>{if(T.tm=="none")return 0;if(T.tm=="auto")return Math.ceil(L.reduce((a,u)=>a+(pace(u)),0)/60)*60;
  const m=T.tm=="custom"?+T.cu:+T.tm;return Math.max(1,m||1)*60};
 const stop=()=>{clearInterval(T.iv2);if(T.iv){clearInterval(T.iv);T.iv=null}};
@@ -750,7 +752,7 @@ async function loadBank0(c){T.pick=new Set();T.code=c;T.bank=banks[c]||null;T.er
   T.loading=false}
  setup()}
 
-async function start(L){if(!await spend("set",costAll(L)))return;T.list=L;T.res={};T.ans={};T.str={};T.pads={};T.typed={};T.fin=false;T.warn=false;T.rid=null;T.spent={};T.cur=null;T.slot=null;practice()}
+async function start(L,c){if(!await spend("set",c??costAll(L)))return;T.list=L;T.res={};T.ans={};T.str={};T.pads={};T.typed={};T.fin=false;T.warn=false;T.rid=null;T.spent={};T.cur=null;T.slot=null;practice()}
 function startRevision(kind,topic){const M=mine(),P=prog();let L;
  if(topic){const rank=u=>!done(u)?0:wrong(u)?1:2;L=order(M.filter(u=>u.tags.includes(topic)),Infinity).sort((a,b)=>rank(a)-rank(b)).slice(0,10)}
  else{const key=u=>kind=="flag"?"*"+u.id:u.id;L=M.filter(kind=="flag"?flagged:wrong).sort((a,b)=>P[key(a)].t-P[key(b)].t).slice(0,20)}
@@ -853,6 +855,7 @@ function setup(fresh){stop();T.active=false;if(T._tm){[T.tm,T.cu]=T._tm;T._tm=nu
   if(t.id=="tm-open"){openSet(document.getElementById("tm-code").value);return}
   if(d.mkp){T.mkP=d.mkp;setup();return}
   if(d.mock!==undefined){startMock(+d.mock);return}
+  if(d.mockpdf!==undefined){const m=mockList()[+d.mockpdf];if(m)printPdf(m.L,mockCost(m));return}
   if(d.p){T.papers.has(d.p)?T.papers.delete(d.p):T.papers.add(d.p);setup();return}
   if(t.id=="tm-all"){Object.keys(T.bank.topics).forEach(c=>T.topics.add(c));setup();return}
   if(t.id=="tm-clr"){T.topics.clear();setup();return}
@@ -1140,7 +1143,7 @@ function askPdf(){return new Promise(done=>{const d=document.createElement("div"
  d.onkeydown=e=>{if(e.key=="Escape")end(null)};
  document.body.appendChild(d);upd();d.querySelector("[data-go]").focus()})}
 let makingPdf=false;
-async function printPdf(L){if(makingPdf)return;makingPdf=true;try{const o=await askPdf();if(!o)return;busyMsg("Making your PDF…");if(await over("pdf",L))return;T.pdfN=costAll(L);await makePdf(L,o)}catch(e){ui.alert("Couldn't make the PDF. Please try again.")}finally{makingPdf=false;document.getElementById("tm-busy")?.remove()}}
+async function printPdf(L,c){if(makingPdf)return;makingPdf=true;try{const o=await askPdf();if(!o)return;busyMsg("Making your PDF…");if(await over("pdf",L,c))return;T.pdfN=c??costAll(L);await makePdf(L,o)}catch(e){ui.alert("Couldn't make the PDF. Please try again.")}finally{makingPdf=false;document.getElementById("tm-busy")?.remove()}}
 async function makePdf(L,o){busyMsg("Making your PDF…");return makePdf0(L,o)}
 async function makePdf0(L,o){if(L.length>BIG&&!await ui.confirm("A PDF of "+L.length+" questions can take a long time and may freeze your browser, especially on a phone. Make it anyway?"))return;const P=document.getElementById("tm-print");P.innerHTML="";
  /* CAP = usable page height in mm; fits both A4 and US Letter */
@@ -1421,7 +1424,9 @@ const btn=(a,t,alt,i)=>`<button type="button" class="btn${alt?" alt":""}" data-a
 /* share links carry the whole deck in the address, so no server is needed */
 const share=async()=>{const u=location.href.split("#")[0]+"#deck="+encodeURIComponent(JSON.stringify([deck.n,deck.c.map(c=>[c.q,c.a])]));
 try{await navigator.clipboard.writeText(u);ui.alert("Link copied. Anyone who opens it can add their own copy of this deck.")}catch(e){ui.prompt("Copy this link:",u)}};
-const openShared=async()=>{if(!location.hash.startsWith("#deck="))return;const h=location.hash.slice(6);history.replaceState(null,"",location.pathname+location.search);
+let heldDeck="";
+const openShared=async()=>{if(location.hash.startsWith("#deck=")){heldDeck=location.hash.slice(6);history.replaceState(null,"",location.pathname+location.search)}
+if(!heldDeck)return;if(!signed())return ui.alert("Sign in to add this shared deck to your flashcards.");const h=heldDeck;heldDeck="";
 let n,c;try{[n,c]=JSON.parse(decodeURIComponent(h));n=String(n).slice(0,60);c=c.slice(0,500).map(x=>({q:String(x[0]),a:String(x[1])}))}catch(e){return ui.alert("That deck link is broken or incomplete.")}
 if(!await ui.confirm('Add the shared deck "'+n+'" ('+c.length+" cards) to your flashcards?"))return;
 owner=who();deck={id:newId(),n,c};keep();edit();fc.showModal()};
@@ -1448,13 +1453,16 @@ else if(a=="flip"){back=!back;study()}
 else{const c=queue.shift();if(a=="again")queue.push(c);back=false;study()}});
 /* Study tools section on the home page (redrawn often, so watch for it) */
 const card=(id,name,text,open)=>{const s=document.createElement("section");s.id=id;s.className="tm-card";
-s.innerHTML=`<div><b>${name}</b><span class="d">${text}</span></div><button class="btn" type="button">Open</button>`;s.querySelector("button").onclick=open;return s};
+s.innerHTML=`<div><b>${name}</b><span class="d">${text}</span></div><button class="btn" type="button"></button>`;s.querySelector("button").onclick=()=>{if(!signed()){document.querySelector("#acct button")?.click();return}open()};return s};
+/* flashcards need an account, like the Topical Maker */
+const signed=()=>{const k=who();return k!=="guest"&&!!read("sh-users")[k]};
+const label=()=>{const b=document.querySelector("#fc-entry button"),t=signed()?"Open":"🔒 Sign in to unlock";if(b&&b.textContent!==t)b.textContent=t};
 const add=()=>{const h=A.querySelector(".hero");if(!h)return;let t=document.getElementById("tools");
 if(!t){t=document.createElement("section");t.id="tools";t.innerHTML="<h2>Study tools</h2>";h.after(t);
 t.append(card("fc-entry","Flashcards","Make your own decks, share them and test yourself.",()=>{owner=who();deck=null;migrate();list();fc.showModal()}))}
-const m=document.getElementById("tm-entry"),k=document.getElementById("mk-entry");if(m&&m.parentNode!==t)t.querySelector("h2").after(m);if(k&&m&&k.previousElementSibling!==m)m.after(k)};
+const m=document.getElementById("tm-entry"),k=document.getElementById("mk-entry");if(m&&m.parentNode!==t)t.querySelector("h2").after(m);if(k&&m&&k.previousElementSibling!==m)m.after(k);label()};
 new MutationObserver(add).observe(A,{childList:true,subtree:true});add();
-addEventListener("hashchange",openShared);openShared();
+addEventListener("hashchange",openShared);document.addEventListener("sh-auth",()=>{label();if(heldDeck&&signed())openShared()});openShared();
 })();
 </script>
 <style>
