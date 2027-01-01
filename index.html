@@ -591,6 +591,10 @@ touch();enhance();
 </style>
 <div id="tm-print"></div>
 <script>
+/* storage version: bumps on every localStorage write (this tab or another), so parsed reads can be reused until something changes */
+window.LSV=window.LSV||(()=>{const o={v:0},S=Storage.prototype,si=S.setItem,ri=S.removeItem,cl=S.clear;
+ S.setItem=function(){o.v++;return si.apply(this,arguments)};S.removeItem=function(){o.v++;return ri.apply(this,arguments)};S.clear=function(){o.v++;return cl.apply(this,arguments)};
+ addEventListener("storage",()=>o.v++);return o})();
 (()=>{
 /* ===== EDIT THIS ONE LINE after GitHub Pages is set up (keep the slash at the end) ===== */
 const TM_BASE="https://mantle407.github.io/topical-bank/";
@@ -615,7 +619,8 @@ const ld=(k,d)=>{try{const v=JSON.parse(localStorage.getItem(k));return v==null?
 const sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const who=()=>{const k=ld("sh-session",null);return k&&ld("sh-users",{})[k]?k:"guest"};
-const prog=()=>ld("sh-tm",{})[who()]||{};
+/* read-only view of this user's progress; re-parsed only after a storage write */
+let _pc=null,_pv=-1;const prog=()=>{if(_pv!==LSV.v){_pc=ld("sh-tm",{})[who()]||{};_pv=LSV.v}return _pc};
 const setp=(id,v)=>{const a=ld("sh-tm",{}),u=a[who()]||{};u[id]=v;a[who()]=u;sv("sh-tm",a)};
 /* "done" = actually answered (MCQ) or marked and saved (written). Unanswered questions never count. */
 const done=u=>{const p=prog()[u.id];if(!p||p.x)return false;if(u.type=="mcq")return !!p.a||p.s>=1;return true};
@@ -1262,6 +1267,12 @@ header.top{padding:20px 0 12px}
 *{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--muted) 45%,transparent) transparent}
 @media (max-width:700px){.wrap{padding:0 16px}.hero{padding:30px 0 24px}.hero p{font-size:17px}.grid{grid-template-columns:1fr 1fr;gap:12px}.subj{padding:16px}.subj h3{font-size:19px}.tm-s{padding:16px;border-radius:18px}.flip{padding:24px;min-height:200px}}
 @media (max-width:380px){.grid{grid-template-columns:1fr}}
+/* topical maker: even spacing between the side-by-side cards and the next card */
+.tm-duo{margin:16px 0}.tm-duo>.tm-s{margin:0}
+@media (max-width:760px){.tm-duo,.tm-duo1,.tm-tools{gap:16px}}
+/* touch screens (tablet/phone): no hover lift that stays stuck after a tap; a quick press-in shows the tap registered */
+@media (hover:none){.btn:hover,.tm-chip:hover:not(:disabled),.subj:hover,.trow:hover{transform:none}}
+button:active:not(:disabled),.btn:active,.tm-t:active{transform:scale(.97)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 @media print{.subj:hover,.trow:hover{transform:none;box-shadow:none}}
 </style>
