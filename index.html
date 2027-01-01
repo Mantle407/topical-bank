@@ -721,9 +721,14 @@ const mockList=()=>{const b=T.bank,cf=SUBJ[T.code].p;if(b._mk)return b._mk;const
  .sort((a,b)=>b.y-a.y||b.s-a.s||a.p-b.p||a.v-b.v)
  /* a paper with fewer marks than the others of its kind is missing questions in the bank: flag it and shorten its timer to match */
  .map((m,_,A)=>{const full=Math.max(...A.filter(x=>x.p==m.p&&x.min0==m.min0).map(x=>x.marks));m.part=m.marks<full;if(m.part&&m.min0)m.min=Math.max(1,Math.round(m.min0*m.marks/full));return m})};
-const mockUI=()=>{const M=mockList();if(!M.length)return"";const k=Math.min(T.mk||0,M.length-1);
- return `<section class="tm-s"><div class="tm-sh">Full past paper<small class="tm-sel">mock exam</small></div><p class="sub" style="margin-top:0">Every question from one real paper, in order, with the real time limit. The topics and options above don't apply.</p>
- <div class="tm-mk"><select id="tm-mk" class="tm-in" aria-label="Past paper">${M.map((m,i)=>`<option value="${i}" ${i==k?"selected":""}>${esc(m.lab)} · ${m.nq} questions · ${m.marks} marks · ${m.min} min${m.part?" · some questions missing":""}</option>`).join("")}</select><button class="btn" id="tm-mock">Start mock</button></div></section>`};
+/* the Mock Exams page: pick a paper, then a real past paper grouped by year */
+const hm=m=>m>=60?Math.floor(m/60)+"h"+(m%60?" "+m%60+"m":""):m+" min";
+const mockPage=cf=>{const M=mockList(),P=Object.keys(cf);if(!P.includes(T.mkP))T.mkP=P[0];
+ const H=hist().filter(h=>h.code==T.code&&String(h.kind).startsWith("Mock ·")),best={};H.forEach(h=>{const k=h.kind.slice(7),pc=h.m?Math.round(100*h.s/h.m):0;best[k]=Math.max(best[k]??-1,pc)});
+ const L=M.map((m,i)=>[m,i]).filter(([m])=>String(m.p)==T.mkP),Y=[...new Set(L.map(([m])=>m.y))];
+ return `<section class="tm-s"><div class="tm-sh"><span class="tm-n">3</span>Paper</div><div class="tm-chips">${P.map(p=>`<button class="tm-chip" aria-pressed="${T.mkP==p}" data-mkp="${p}">${cf[p][0]}</button>`).join("")}</div></section>
+ <section class="tm-s"><div class="tm-sh"><span class="tm-n">4</span>Choose a past paper<small class="tm-sel">${L.length} papers</small></div>
+ ${Y.map(y=>`<div class="tm-cl">${y}</div><div class="mk-list">${L.filter(([m])=>m.y==y).map(([m,i])=>`<div class="mk-row"><div class="mk-t"><b>${esc(m.lab)}</b><span class="sub">${m.nq} questions · ${m.marks} marks · ${hm(m.min)}${m.part?` · <span class="mk-part">some questions missing</span>`:""}</span></div>${best[m.lab]!=null?`<span class="pill" title="Your best score on this paper">Best ${best[m.lab]}%</span>`:""}<button class="btn" data-mock="${i}">Start</button></div>`).join("")}</div>`).join("")||`<p class="sub">No papers yet.</p>`}</section>`};
 async function startMock(i){const m=mockList()[i];if(!m)return;
  if(!await ui.confirm(`Start a mock of ${SUBJ[T.code].n} ${m.lab}? ${m.nq} questions, ${m.marks} marks, ${m.min} minute timer. It can't be paused once it starts.`))return;
  T._tm=T._tm||[T.tm,T.cu];T.tm="custom";T.cu=String(m.min);T.kind="Mock · "+m.lab;T.mockP=String(m.p);
@@ -734,7 +739,7 @@ const stop=()=>{clearInterval(T.iv2);if(T.iv){clearInterval(T.iv);T.iv=null}};
 
 async function loadBank(c){if(banks[c])return loadBank0(c);return window.shWait("Loading questions…",()=>loadBank0(c))}
 const actBar=n=>`<div class="tm-bar tm-act2"><span><b>${n}</b> question${n==1?"":"s"}<small>${n?(T.tm=="none"?"no time limit":T.tm=="auto"?"exam-pace timer":(T.tm=="custom"?T.cu:T.tm)+" min timer"):"choose topics above"}</small></span><span><button class="btn alt" id="tm-pdf" ${n?"":"disabled"}>PDF</button> <button class="btn" id="tm-go" ${n?"":"disabled"}>Practise</button></span></div>`;
-async function loadBank0(c){T.pick=new Set();T.code=c;T.bank=banks[c]||null;T.err="";T.topics=new Set();T.open=new Set();T.off=new Set();T.ses="";T.hard=false;T.q="";T.mk=0;{const cf=SUBJ[c].p;T.papers=new Set(Object.keys(cf));T.cnt={};T.cm={};T.cv={};Object.keys(cf).forEach(p=>T.cnt[p]=cf[p][2])}
+async function loadBank0(c){T.pick=new Set();T.code=c;T.bank=banks[c]||null;T.err="";T.topics=new Set();T.open=new Set();T.off=new Set();T.ses="";T.hard=false;T.q="";T.mkP="";{const cf=SUBJ[c].p;T.papers=new Set(Object.keys(cf));T.cnt={};T.cm={};T.cv={};Object.keys(cf).forEach(p=>T.cnt[p]=cf[p][2])}
  if(TM_BASE.includes("YOURNAME")){T.err="Topical Maker is not connected yet. Open Cambridge_Hub.html in Notepad, search for TM_BASE and replace the address with your GitHub Pages address.";return setup()}
  if(!T.bank){T.loading=true;setup();
   try{const r=await fetch(url("bank_"+c+".json"));if(!r.ok)throw 0;const B=await r.json();
@@ -812,12 +817,13 @@ document.addEventListener("click",e=>{if(e.target.id==="tm-resume")resume()});
 function setup(fresh){stop();T.active=false;if(T._tm){[T.tm,T.cu]=T._tm;T._tm=null}   /* back from a mock: put the chosen time limit back */
  if(!signed()){window.home();return}const y=scrollY,r=mount(!fresh),b=T.bank,cf=T.code?SUBJ[T.code].p:{},stg=T.code?SUBJ[T.code].st||"IGCSE":T.stage||"IGCSE";
  const grp=c=>c.split(".")[0];
- let h=`<div class="tm-top" style="display:flex;justify-content:space-between;align-items:center"><button class="ghost" id="tm-back">← Back</button><button class="ghost" id="tm-hist">🕘 History</button></div><h2>Topical Maker</h2>${savedBox()}<p class="sub">Practise past-paper questions by topic, with the mark scheme. Cropped from real papers, 2020 onwards.</p>
+ let h=`<div class="tm-top" style="display:flex;justify-content:space-between;align-items:center"><button class="ghost" id="tm-back">← Back</button><button class="ghost" id="tm-hist">🕘 History</button></div>${T.mode=="mock"?`<h2>Mock Exams</h2>${savedBox()}<p class="sub">Sit a whole real past paper, every question in order, with the real time limit. Mark it with the mark scheme at the end.</p>`:`<h2>Topical Maker</h2>${savedBox()}<p class="sub">Practise past-paper questions by topic, with the mark scheme. Cropped from real papers, 2020 onwards.</p>`}
  <div id="tm-quota">${quota()}</div>
  <div class="tm-duo tm-duo1"><section class="tm-s"><div class="tm-sh"><span class="tm-n">1</span>Stage</div><div class="tm-chips">${STAGES.map(([n,on])=>`<button class="tm-chip" data-stg="${n}" aria-pressed="${n==stg}" ${on?"":"disabled"}>${n}${on?"":"<small>soon</small>"}</button>`).join("")}</div></section>
  <section class="tm-s"><div class="tm-sh"><span class="tm-n">2</span>Subject</div><div class="tm-chips">${Object.entries(SUBJ).filter(([c,o])=>(o.st||"IGCSE")==stg).map(([c,o])=>`<button class="tm-chip" aria-pressed="${T.code==c}" data-s="${c}" ${o.soon?"disabled":""}>${o.n}${o.soon?"<small>soon</small>":""}</button>`).join("")}</div>
  ${T.err?`<div class="tm-note">${esc(T.err)}</div>`:""}${T.loading?`<p class="sub">Loading…</p>`:""}</section></div>`;
- if(b){const P=Object.keys(cf),n=total();
+ if(b&&T.mode=="mock")h+=mockPage(cf);
+ else if(b){const P=Object.keys(cf),n=total();
   h+=`<section class="tm-s"><div class="tm-sh"><span class="tm-n">3</span>Papers</div><div class="tm-chips">${P.map(p=>`<button class="tm-chip" aria-pressed="${T.papers.has(p)}" data-p="${p}">${cf[p][0]}<small>${uniq(b.units.filter(u=>String(u.paper)==p)).length}</small></button>`).join("")}</div></section>`;
   const gs={};Object.keys(b.topics).forEach(c=>(gs[grp(c)]=gs[grp(c)]||[]).push(c));
   const nsel=T.topics.size,ntot=Object.keys(b.topics).length;
@@ -831,7 +837,6 @@ function setup(fresh){stop();T.active=false;if(T._tm){[T.tm,T.cu]=T._tm;T._tm=nu
   ${T.tm=="custom"?`<div class="tm-cu"><input id="tm-cu" type="number" min="1" max="300" inputmode="numeric" value="${esc(T.cu)}"> minutes</div>`:""}
   <div class="tm-chips" style="margin-top:14px"><button class="tm-chip sm" aria-pressed="${T.shuffle}" data-o="sh">🔀 Shuffle</button><button class="tm-chip sm" aria-pressed="${T.unseen}" data-o="un">Skip ones I've done</button></div></section>
   <div class="tm-duo tm-tools">${revise()}<section class="tm-s"><div class="tm-sh">Open a shared set</div><input id="tm-code" class="tm-in" placeholder="Paste a set link or code" aria-label="Set link or code"><button class="btn alt" id="tm-open">Open set</button></section></div>
-  ${mockUI()}
   <div class="tm-warn"><b>Before you start:</b> once you press Practise, the session can't be paused. ${T.tm=="none"?"":"The timer keeps running, and "}you can only finish when every question is answered (multiple choice) or marked and saved (written)${T.tm=="none"?"":", or when time runs out"}. Quitting early gives no score.</div>
   ${actBar(n)}`}
  r.innerHTML=h;if(!fresh)scrollTo({top:y,left:0,behavior:"instant"});
@@ -846,7 +851,8 @@ function setup(fresh){stop();T.active=false;if(T._tm){[T.tm,T.cu]=T._tm;T._tm=nu
   if(d.ses!==undefined){T.ses=d.ses;setup();return}
   if(d.hard!==undefined){T.hard=!T.hard;setup();return}
   if(t.id=="tm-open"){openSet(document.getElementById("tm-code").value);return}
-  if(t.id=="tm-mock"){startMock(+document.getElementById("tm-mk").value);return}
+  if(d.mkp){T.mkP=d.mkp;setup();return}
+  if(d.mock!==undefined){startMock(+d.mock);return}
   if(d.p){T.papers.has(d.p)?T.papers.delete(d.p):T.papers.add(d.p);setup();return}
   if(t.id=="tm-all"){Object.keys(T.bank.topics).forEach(c=>T.topics.add(c));setup();return}
   if(t.id=="tm-clr"){T.topics.clear();setup();return}
@@ -859,7 +865,6 @@ function setup(fresh){stop();T.active=false;if(T._tm){[T.tm,T.cu]=T._tm;T._tm=nu
   if(d.o=="un"){T.unseen=!T.unseen;setup();return}
   if(t.id=="tm-go"){askMode("Practise",async m=>{if(m=="manual"){picker("set");return}if(total()>BIG&&!await ui.confirm(total()+" questions is a very big session. It may be slow to load, especially on a phone. Start anyway?"))return;T.kind="";start(build())})}
   if(t.id=="tm-pdf"){askMode("Make a PDF",m=>m=="manual"?picker("pdf"):printPdf(build()))}};
- r.onchange=e=>{if(e.target.id=="tm-mk")T.mk=+e.target.value};
  r.oninput=e=>{if(e.target.id=="tm-q"){T.q=e.target.value;document.getElementById("tm-hits").innerHTML=hits();document.getElementById("tm-accs").hidden=!!T.q.trim()}
   if(e.target.dataset.cq){const p=e.target.dataset.cq,v=Math.floor(+e.target.value);T.cv[p]=e.target.value;T.cnt[p]=v>0?String(v):"0";const b=r.querySelector(".tm-act2");if(b)b.outerHTML=actBar(total())}
   if(e.target.id=="tm-cu"){T.cu=e.target.value;const sm=r.querySelector(".tm-act2 small");if(sm&&T.tm=="custom")sm.textContent=(T.cu||"?")+" min timer"}}}
@@ -1212,12 +1217,15 @@ const signed=()=>who()!=="guest";
 const card=()=>{if(document.getElementById("tm-entry"))return;const h=A.querySelector(".hero");if(!h)return;
  const s=document.createElement("section");s.id="tm-entry";s.className="tm-card";
  s.innerHTML=`<div><b>Topical Maker</b><span class="d">Practise past-paper questions by topic, with mark schemes. Works on phone too.</span></div><button class="btn" type="button">${signed()?"Open":"🔒 Sign in to unlock"}</button>`;
- s.querySelector("button").onclick=()=>{if(!signed()){const b=document.querySelector("#acct button");if(b)b.click();return}location.hash="topical";setup(true)};h.after(s)};
-const oh=window.home;window.home=function(){oh();card();if(location.hash=="#topical")history.replaceState(null,"",location.pathname+location.search)};
+ s.querySelector("button").onclick=()=>{if(!signed()){const b=document.querySelector("#acct button");if(b)b.click();return}location.hash="topical";T.mode="topical";setup(true)};h.after(s);
+ const k=document.createElement("section");k.id="mk-entry";k.className="tm-card";
+ k.innerHTML=`<div><b>Mock Exams</b><span class="d">Sit a full real past paper in order, with the real time limit.</span></div><button class="btn" type="button">${signed()?"Open":"🔒 Sign in to unlock"}</button>`;
+ k.querySelector("button").onclick=()=>{if(!signed()){const b=document.querySelector("#acct button");if(b)b.click();return}location.hash="mock";T.mode="mock";setup(true)};s.after(k)};
+const oh=window.home;window.home=function(){oh();card();if(location.hash=="#topical"||location.hash=="#mock")history.replaceState(null,"",location.pathname+location.search)};
 window.tmActive=()=>T.active&&!T.fin;
 const lg=document.getElementById("home");if(lg)lg.onclick=()=>{if(window.tmActive()){document.getElementById("tm-lock")?.scrollIntoView({behavior:"smooth",block:"center"});return}stop();T.active=false;window.home()};
-document.addEventListener("sh-auth",()=>{stop();T.active=false;document.getElementById("tm-entry")?.remove();card()});
-card();if(location.hash=="#topical"&&signed())setup(true);
+document.addEventListener("sh-auth",()=>{stop();T.active=false;document.getElementById("tm-entry")?.remove();document.getElementById("mk-entry")?.remove();card()});
+card();if((location.hash=="#topical"||location.hash=="#mock")&&signed()){T.mode=location.hash=="#mock"?"mock":"topical";setup(true)}
 let pending="";
 const fromLink=()=>{if(location.hash.startsWith("#set=")){pending=location.hash;history.replaceState(null,"",location.pathname+location.search)}
  if(!pending)return;if(!signed()){ui.alert("Sign in to open this shared set.");return}const x=pending;pending="";openSet(x)};
@@ -1312,7 +1320,10 @@ header.top{padding:20px 0 12px}
 /* ink over the question image multiplies with it, so highlighter shows the print underneath */
 .tm-w .tm-dr{mix-blend-mode:multiply}
 .tm-time.slow{background:color-mix(in srgb,#f59e0b 25%,var(--bg));color:var(--ink)}
-.tm-mk{display:flex;gap:10px;flex-wrap:wrap}.tm-mk select{flex:1 1 320px;min-width:0;margin:0}
+.mk-list{display:grid;gap:8px;margin:6px 0 14px}
+.mk-row{display:flex;align-items:center;gap:12px;background:var(--bg);border-radius:12px;padding:10px 12px 10px 16px}
+.mk-t{flex:1;min-width:0}.mk-t b{display:block}.mk-t .sub{font-size:13.5px}.mk-part{color:#b45309;font-weight:600}
+.mk-row .btn{padding:8px 18px;min-height:40px}
 /* practice toolbar: colour dots keep their shape; wraps to two rows when the screen is too narrow for one */
 .tm-tool .c{flex:none}
 @media (min-width:900px) and (max-width:1099px){.tm-tool{flex-wrap:wrap!important}}
@@ -1326,8 +1337,8 @@ header.top{padding:20px 0 12px}
  .tm-split .tm-q>.btn[data-ms]{margin-top:0!important}
  .tm-split .tm-q>.tm-ab{margin-top:0}}
 /* topical maker: even spacing between the side-by-side cards and the next card */
-.tm-duo{margin:16px 0}.tm-duo>.tm-s{margin:0}
-@media (max-width:760px){.tm-duo,.tm-duo1,.tm-tools{gap:16px}}
+.tm .tm-duo{margin:16px 0}.tm .tm-duo>.tm-s{margin:0}
+@media (max-width:760px){.tm .tm-duo,.tm .tm-duo1,.tm .tm-tools{gap:16px}}
 /* touch screens (tablet/phone): no hover lift that stays stuck after a tap; a quick press-in shows the tap registered */
 @media (hover:none){.btn:hover,.tm-chip:hover:not(:disabled),.subj:hover,.trow:hover{transform:none}}
 button:active:not(:disabled),.btn:active,.tm-t:active{transform:scale(.97)}
@@ -1432,7 +1443,7 @@ s.innerHTML=`<div><b>${name}</b><span class="d">${text}</span></div><button clas
 const add=()=>{const h=A.querySelector(".hero");if(!h)return;let t=document.getElementById("tools");
 if(!t){t=document.createElement("section");t.id="tools";t.innerHTML="<h2>Study tools</h2>";h.after(t);
 t.append(card("fc-entry","Flashcards","Make your own decks, share them and test yourself.",()=>{owner=who();deck=null;migrate();list();fc.showModal()}))}
-const m=document.getElementById("tm-entry");if(m&&m.parentNode!==t)t.querySelector("h2").after(m)};
+const m=document.getElementById("tm-entry"),k=document.getElementById("mk-entry");if(m&&m.parentNode!==t)t.querySelector("h2").after(m);if(k&&m&&k.previousElementSibling!==m)m.after(k)};
 new MutationObserver(add).observe(A,{childList:true,subtree:true});add();
 addEventListener("hashchange",openShared);openShared();
 })();
@@ -1460,6 +1471,7 @@ const h=(d||document.getElementById("app")).querySelector("h1,h2,h3");
 if(window.tmActive&&window.tmActive())p="Practice session";
 else if(h&&(d||!h.closest(".hero")))p=h.textContent.trim();
 else if(location.hash==="#topical")p="Topical practice";
+else if(location.hash==="#mock")p="Mock exams";
 else{const s=document.querySelector("#app details[open] summary span");if(s)p="Files: "+s.textContent}
 return p+(document.hidden?" (tab in background)":"")};
 let el=null,dlg=null,list=[];
