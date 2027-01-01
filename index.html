@@ -1330,7 +1330,10 @@ header.top{padding:20px 0 12px}
 /* split view: only on screens that are wide AND tall enough (tablets, laptops), never a phone turned sideways */
 .tm-wide{display:none!important}
 @media (min-width:900px) and (min-height:600px){.tm-wide{display:inline-block!important}
- .tm-split .tm-q{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);column-gap:20px;align-items:start}
+ /* split view uses nearly the whole screen width (up to 1400px) so the question stays big */
+ .tm.tm-split{max-width:none;width:min(1400px,calc(100vw - 32px));margin-left:calc((100% - min(1400px,100vw - 32px))/2)}
+ .tm.tm-split .tm-tool{width:100%;margin-left:0}
+ .tm-split .tm-q{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);column-gap:24px;align-items:start}
  .tm-split .tm-q>*{grid-column:2;min-width:0}
  .tm-split .tm-q>.tm-h{grid-column:1/-1}
  .tm-split .tm-q>.tm-w{grid-column:1;grid-row:2/span 40}
