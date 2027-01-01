@@ -709,7 +709,8 @@ const secs=L=>{if(T.tm=="none")return 0;if(T.tm=="auto")return Math.ceil(L.reduc
 const stop=()=>{clearInterval(T.iv2);if(T.iv){clearInterval(T.iv);T.iv=null}};
 
 async function loadBank(c){if(banks[c])return loadBank0(c);return window.shWait("Loading questions…",()=>loadBank0(c))}
-async function loadBank0(c){T.pick=new Set();T.code=c;T.bank=banks[c]||null;T.err="";T.topics=new Set();T.open=new Set();T.off=new Set();T.ses="";T.hard=false;T.q="";{const cf=SUBJ[c].p;T.papers=new Set(Object.keys(cf));T.cnt={};Object.keys(cf).forEach(p=>T.cnt[p]=cf[p][2])}
+const actBar=n=>`<div class="tm-bar tm-act2"><span><b>${n}</b> question${n==1?"":"s"}<small>${n?(T.tm=="none"?"no time limit":T.tm=="auto"?"exam-pace timer":(T.tm=="custom"?T.cu:T.tm)+" min timer"):"choose topics above"}</small></span><span><button class="btn alt" id="tm-pdf" ${n?"":"disabled"}>PDF</button> <button class="btn" id="tm-go" ${n?"":"disabled"}>Practise</button></span></div>`;
+async function loadBank0(c){T.pick=new Set();T.code=c;T.bank=banks[c]||null;T.err="";T.topics=new Set();T.open=new Set();T.off=new Set();T.ses="";T.hard=false;T.q="";{const cf=SUBJ[c].p;T.papers=new Set(Object.keys(cf));T.cnt={};T.cm={};T.cv={};Object.keys(cf).forEach(p=>T.cnt[p]=cf[p][2])}
  if(TM_BASE.includes("YOURNAME")){T.err="Topical Maker is not connected yet. Open Cambridge_Hub.html in Notepad, search for TM_BASE and replace the address with your GitHub Pages address.";return setup()}
  if(!T.bank){T.loading=true;setup();
   try{const r=await fetch(url("bank_"+c+".json"));if(!r.ok)throw 0;const B=await r.json();
@@ -800,13 +801,13 @@ function setup(fresh){stop();T.active=false;if(!signed()){window.home();return}c
   ${Object.keys(gs).sort((a,b)=>a-b).map(g=>{const L=gs[g],on=L.filter(c=>T.topics.has(c)).length,op=T.open.has(g);
    return `<div class="tm-acc ${op?"open":""}"><div class="tm-ah"><button class="tm-at" data-gt="${g}" aria-expanded="${op}"><span class="tm-ar">▸</span><b>${g}. ${esc(b.groups[g]||"")}</b>${on?`<span class="tm-bd">${on}/${L.length}</span>`:`<span class="tm-cn">${L.length}</span>`}</button><button class="ghost sm" data-ga="${g}">${on==L.length?"Clear":"All"}</button></div>
    ${op?`<div class="tm-ab2">${L.map(c=>{const k=uniq(b.units.filter(u=>T.papers.has(String(u.paper))&&u.tags.includes(c)&&fits(u))).length;return `<label class="tm-t ${T.topics.has(c)?"on":""}"><input type="checkbox" data-t="${c}" ${T.topics.has(c)?"checked":""}><span>${c} ${esc(b.topics[c])}</span><span class="n">${k}</span></label>`}).join("")}</div>`:""}</div>`}).join("")}</div></section>
-  <section class="tm-s"><div class="tm-sh"><span class="tm-n">5</span>How many questions?</div>${[...T.papers].sort().filter(p=>cf[p]).map(p=>`<div class="tm-cr"><div class="tm-cl">${cf[p][0]}</div><div class="tm-chips">${cf[p][1].map(v=>`<button class="tm-chip sm" aria-pressed="${T.cnt[p]==v}" data-c="${p}" data-v="${v}">${v}${cf[p][3]==v?`<small>real exam</small>`:""}</button>`).join("")}<button class="tm-chip sm" aria-pressed="${T.cnt[p]=="Infinity"}" data-c="${p}" data-v="Infinity">All from topics<small>${avail(p).length} question${avail(p).length==1?"":"s"}</small></button></div></div>`).join("")||`<p class="sub">Pick at least one paper.</p>`}</section>
+  <section class="tm-s"><div class="tm-sh"><span class="tm-n">5</span>How many questions?</div>${[...T.papers].sort().filter(p=>cf[p]).map(p=>`<div class="tm-cr"><div class="tm-cl">${cf[p][0]}</div><div class="tm-chips">${cf[p][1].map(v=>`<button class="tm-chip sm" aria-pressed="${!T.cm?.[p]&&T.cnt[p]==v}" data-c="${p}" data-v="${v}">${v}${cf[p][3]==v?`<small>real exam</small>`:""}</button>`).join("")}<button class="tm-chip sm" aria-pressed="${!T.cm?.[p]&&T.cnt[p]=="Infinity"}" data-c="${p}" data-v="Infinity">All from topics<small>${avail(p).length} question${avail(p).length==1?"":"s"}</small></button><button class="tm-chip sm" aria-pressed="${!!T.cm?.[p]}" data-c="${p}" data-v="custom">Custom</button></div>${T.cm?.[p]?`<div class="tm-cu"><input class="tm-cqi" data-cq="${p}" type="number" min="1" max="${avail(p).length||1}" inputmode="numeric" value="${esc(T.cv[p]||"")}" aria-label="Number of ${esc(cf[p][0])} questions"> questions</div>`:""}</div>`).join("")||`<p class="sub">Pick at least one paper.</p>`}</section>
   <section class="tm-s"><div class="tm-sh"><span class="tm-n">6</span>Options</div>${filterUI(b)}<div class="tm-cl">Time limit</div><div class="tm-chips">${[["none","None"],["auto","Exam pace"],["15","15 min"],["30","30 min"],["45","45 min"],["60","60 min"],["90","90 min"],["120","120 min"],["custom","Custom"]].map(([v,t])=>`<button class="tm-chip sm" aria-pressed="${T.tm==v}" data-tm="${v}">${t}</button>`).join("")}</div>
   ${T.tm=="custom"?`<div class="tm-cu"><input id="tm-cu" type="number" min="1" max="300" inputmode="numeric" value="${esc(T.cu)}"> minutes</div>`:""}
   <div class="tm-chips" style="margin-top:14px"><button class="tm-chip sm" aria-pressed="${T.shuffle}" data-o="sh">🔀 Shuffle</button><button class="tm-chip sm" aria-pressed="${T.unseen}" data-o="un">Skip ones I've done</button></div></section>
   <div class="tm-duo tm-tools">${revise()}<section class="tm-s"><div class="tm-sh">Open a shared set</div><input id="tm-code" class="tm-in" placeholder="Paste a set link or code" aria-label="Set link or code"><button class="btn alt" id="tm-open">Open set</button></section></div>
   <div class="tm-warn"><b>Before you start:</b> once you press Practise, the session can't be paused. ${T.tm=="none"?"":"The timer keeps running, and "}you can only finish when every question is answered (multiple choice) or marked and saved (written)${T.tm=="none"?"":", or when time runs out"}. Quitting early gives no score.</div>
-  <div class="tm-bar tm-act2"><span><b>${n}</b> question${n==1?"":"s"}<small>${n?(T.tm=="none"?"no time limit":T.tm=="auto"?"exam-pace timer":(T.tm=="custom"?T.cu:T.tm)+" min timer"):"choose topics above"}</small></span><span><button class="btn alt" id="tm-pdf" ${n?"":"disabled"}>PDF</button> <button class="btn" id="tm-go" ${n?"":"disabled"}>Practise</button></span></div>`}
+  ${actBar(n)}`}
  r.innerHTML=h;if(!fresh)scrollTo({top:y,left:0,behavior:"instant"});
  r.onclick=async e=>{const t=e.target.closest("button,input");if(!t)return;const d=t.dataset;
   if(t.id=="tm-back"){home();return}
@@ -825,13 +826,14 @@ function setup(fresh){stop();T.active=false;if(!signed()){window.home();return}c
   if(d.gt){T.open.has(d.gt)?T.open.delete(d.gt):T.open.add(d.gt);setup();return}
   if(d.ga){const L=Object.keys(T.bank.topics).filter(c=>grp(c)==d.ga),all=L.every(c=>T.topics.has(c));L.forEach(c=>all?T.topics.delete(c):T.topics.add(c));setup();return}
   if(d.t){t.checked?T.topics.add(d.t):T.topics.delete(d.t);setup();return}
-  if(d.c){T.cnt[d.c]=d.v;setup();return}
+  if(d.c){T.cm=T.cm||{};T.cv=T.cv||{};if(d.v=="custom"){T.cm[d.c]=true;T.cv[d.c]=T.cv[d.c]||String(+T.cnt[d.c]==Infinity?avail(d.c).length:T.cnt[d.c]);T.cnt[d.c]=T.cv[d.c]}else{T.cm[d.c]=false;T.cnt[d.c]=d.v}setup();if(d.v=="custom"){const i=document.querySelector(`[data-cq="${d.c}"]`);i&&(i.focus({preventScroll:true}),i.select())}return}
   if(d.tm){T.tm=d.tm;setup();return}
   if(d.o=="sh"){T.shuffle=!T.shuffle;setup();return}
   if(d.o=="un"){T.unseen=!T.unseen;setup();return}
   if(t.id=="tm-go"){askMode("Practise",async m=>{if(m=="manual"){picker("set");return}if(total()>BIG&&!await ui.confirm(total()+" questions is a very big session. It may be slow to load, especially on a phone. Start anyway?"))return;T.kind="";start(build())})}
   if(t.id=="tm-pdf"){askMode("Make a PDF",m=>m=="manual"?picker("pdf"):printPdf(build()))}};
  r.oninput=e=>{if(e.target.id=="tm-q"){T.q=e.target.value;document.getElementById("tm-hits").innerHTML=hits();document.getElementById("tm-accs").hidden=!!T.q.trim()}
+  if(e.target.dataset.cq){const p=e.target.dataset.cq,v=Math.floor(+e.target.value);T.cv[p]=e.target.value;T.cnt[p]=v>0?String(v):"0";const b=r.querySelector(".tm-act2");if(b)b.outerHTML=actBar(total())}
   if(e.target.id=="tm-cu"){T.cu=e.target.value;const sm=r.querySelector(".tm-act2 small");if(sm&&T.tm=="custom")sm.textContent=(T.cu||"?")+" min timer"}}}
 
 const score=()=>{let s=0,m=0,a=0;T.list.forEach(u=>{const x=T.res[u.id];if(x){a++;s+=x.s;m+=x.m}});return {s,m,a}};
