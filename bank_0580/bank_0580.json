@@ -16261,10 +16261,13 @@
     "6.1": 1.4
    },
    "intro": false,
-   "ms_labels": [],
+   "ms_labels": [
+    "9(b)(i)"
+   ],
    "q_file": "img/0580_s20_43_q9_bi_q.webp",
    "q_w": 1036,
-   "q_h": 362
+   "q_h": 362,
+   "ms_file": "img/0580_s20_43_q9_bi_ms.webp"
   },
   {
    "id": "0580_s20_43_q9_bii",

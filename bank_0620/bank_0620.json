@@ -3050,10 +3050,13 @@
     "2.2": 2.9
    },
    "intro": true,
-   "ms_labels": [],
+   "ms_labels": [
+    "1(a)(vi)"
+   ],
    "q_file": "img/0620_m21_42_q1_avi_q.webp",
    "q_w": 1036,
-   "q_h": 720
+   "q_h": 720,
+   "ms_file": "img/0620_m21_42_q1_avi_ms.webp"
   },
   {
    "id": "0620_m21_42_q1_b",
@@ -30150,10 +30153,13 @@
     "11.7": 3.5
    },
    "intro": true,
-   "ms_labels": [],
+   "ms_labels": [
+    "4(f)(iii)"
+   ],
    "q_file": "img/0620_s23_42_q4_fiii_q.webp",
    "q_w": 1036,
-   "q_h": 171
+   "q_h": 171,
+   "ms_file": "img/0620_s23_42_q4_fiii_ms.webp"
   },
   {
    "id": "0620_s23_42_q4_fiv",

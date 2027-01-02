@@ -3220,10 +3220,13 @@
     "3.1": 4.5
    },
    "intro": false,
-   "ms_labels": [],
+   "ms_labels": [
+    "5(c)(i)"
+   ],
    "q_file": "img/0625_m21_42_q5_ci_q.webp",
    "q_w": 1036,
-   "q_h": 641
+   "q_h": 641,
+   "ms_file": "img/0625_m21_42_q5_ci_ms.webp"
   },
   {
    "id": "0625_m21_42_q6_a",
@@ -29563,27 +29566,6 @@
    "q_h": 261
   },
   {
-   "id": "0625_s24_21_q14",
-   "subject": "0625",
-   "session": "s",
-   "year": 2024,
-   "season": "May/Jun",
-   "paper": "2",
-   "variant": "1",
-   "qnum": 14,
-   "parts": [],
-   "marks": 1,
-   "tags": [],
-   "tagscore": {},
-   "intro": false,
-   "ms_labels": [],
-   "type": "mcq",
-   "answer": null,
-   "q_file": "img/0625_s24_21_q14_q.webp",
-   "q_w": 1036,
-   "q_h": 33
-  },
-  {
    "id": "0625_s24_21_q15",
    "subject": "0625",
    "session": "s",
@@ -50347,10 +50329,13 @@
     "4.1": 3.0
    },
    "intro": false,
-   "ms_labels": [],
+   "ms_labels": [
+    "7(c)"
+   ],
    "q_file": "img/0625_w20_41_q7_c_q.webp",
    "q_w": 1036,
-   "q_h": 318
+   "q_h": 318,
+   "ms_file": "img/0625_w20_41_q7_c_ms.webp"
   },
   {
    "id": "0625_w20_41_q8_a",
@@ -50408,10 +50393,13 @@
     "4.2": 3.6
    },
    "intro": false,
-   "ms_labels": [],
+   "ms_labels": [
+    "8(b)(iii)"
+   ],
    "q_file": "img/0625_w20_41_q8_biii_q.webp",
    "q_w": 1036,
-   "q_h": 1169
+   "q_h": 1169,
+   "ms_file": "img/0625_w20_41_q8_biii_ms.webp"
   },
   {
    "id": "0625_w20_41_q9_ai",
@@ -73705,6 +73693,7 @@
    },
    "intro": true,
    "ms_labels": [
+    "5(a)(ii)",
     "5(a)(iii)",
     "5(b)(i)"
    ],
